@@ -383,5 +383,47 @@
   renderToday();
   if($("#planSection")?.classList.contains("active")) renderPlan();
 
-  console.info("[Strength] front plank replacement + weekly schedule v1.7.5 active");
+
+  // Coach imports should refresh a not-yet-started session so new prescriptions
+  // are visible immediately. Preserve a session once any set has been completed.
+  const originalApplyCoachUpdatePayload = applyCoachUpdatePayload;
+  applyCoachUpdatePayload = function(data) {
+    const result = originalApplyCoachUpdatePayload(data);
+    const active = readActiveSession();
+    const activeState = active?.sessionState || sessionState || {};
+    const hasCompletedSet = Object.values(activeState).some(s =>
+      Array.isArray(s?.done) && s.done.some(Boolean)
+    );
+    if (active && active.date === dateKey() && !hasCompletedSet) {
+      clearActiveSession();
+      activeIndex = 0;
+      sessionState = {};
+      restEndsAt = null;
+      stopRest();
+    }
+    return result;
+  };
+
+  // Keep each dumbbell session grouped by actual prescribed load. This uses
+  // progress.weight (when present), not just the template's default weight.
+  const originalCurrentWorkoutForWeightOrder = currentWorkout;
+  currentWorkout = function() {
+    const workout = originalCurrentWorkoutForWeightOrder();
+    if (!workout || !Array.isArray(workout.exercises)) return workout;
+    const exercises = workout.exercises
+      .map((ex, index) => ({
+        ex, index,
+        weight: Number(progress?.[ex.id]?.weight ?? ex.weight ?? 0)
+      }))
+      .sort((a, b) => (b.weight - a.weight) || (a.index - b.index))
+      .map(item => item.ex);
+    return { ...workout, exercises };
+  };
+
+  // The A template uses the same lower dumbbell setting for both presses,
+  // leaving two dumbbell loads in the session: 4 kg, then 2.5 kg, then bodyweight.
+  const floorPress = baseWorkouts.A?.exercises.find(ex => ex.id === "floorpress");
+  if (floorPress && !progress?.floorpress?.weight) floorPress.weight = 2.5;
+
+  console.info("[Strength] coach refresh + grouped weight order v1.7.6 active");
 })();
