@@ -230,7 +230,7 @@ button:focus-visible{outline:3px solid rgba(17,17,17,.18);outline-offset:2px}
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.12.0</span></div>
+    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.12.1</span></div>
     <div class="top-actions">
       <button class="iconbtn cloud-mini" id="cloudBtn" aria-label="雲端同步"><span id="cloudDot" class="cloud-dot"></span><span>雲端</span></button>
       <button class="iconbtn install-mini" id="installBtn" aria-label="安裝 App"><span aria-hidden="true">＋</span><span>安裝</span></button>
@@ -1329,6 +1329,11 @@ const fillMoves=[
  ["march","原地踏步","以能輕鬆說話的速度踏步，手臂自然擺動。"]
 ];
 const fillGoal=44*60;
+const minFillSeconds=15;
+function pendingFillSeconds(first,f){
+ const remaining=Math.min(f.limit,fillGoal-f.cool-sessionSeconds(first));
+ return remaining>=minFillSeconds?remaining:0;
+}
 function cooldownSeconds(workout){
  return workout.exercises.filter(e=>e.stage==="收操").reduce((n,e)=>
    n+e.sets*e.target*(e.prefix==="每側"?2:1)+(e.sets-1)*e.rest,0);
@@ -1338,7 +1343,8 @@ function prepareFill(workout){
  if(first.fill || (!first.totalMs && first.totalStart==null)) return;
  const cool=cooldownSeconds(workout);
  const seconds=fillGoal-sessionSeconds(first)-cool;
- first.fill={cool,limit:Math.max(0,seconds),spent:0,start:null,closed:seconds<=0};
+ const limit=seconds>=minFillSeconds?seconds:0;
+ first.fill={cool,limit,spent:0,start:null,closed:!limit};
 }
 function fillTime(f){
  return f.spent+(f.start==null?0:Math.max(0,Date.now()-f.start));
@@ -1397,7 +1403,8 @@ function renderFill(first){
    if(!$("#fillClock")) return;
    const active=Math.floor(fillTime(f)/1000);
    const elapsed=sessionSeconds(first);
-   const left=f.start!=null||f.spent?f.limit-active:Math.min(f.limit,fillGoal-f.cool-elapsed);
+   // Only apply the minimum before starting. Keep the last seconds of a running set.
+   const left=f.start!=null||f.spent?f.limit-active:pendingFillSeconds(first,f);
    if(left<=0){if(f.start!=null) beep(880,.25);finish();return}
    const {index,end}=fillSegment(active+left,active);
    if(index!==previous){
@@ -1421,7 +1428,10 @@ function renderFill(first){
      first.totalStart=null;
    }else{
      if(first.totalStart==null) first.totalStart=Date.now();
-     if(!f.spent) f.limit=Math.max(0,Math.min(f.limit,fillGoal-f.cool-sessionSeconds(first)));
+     if(!f.spent){
+       f.limit=pendingFillSeconds(first,f);
+       if(!f.limit){finish();return}
+     }
      f.start=Date.now();
    }
    saveActiveSession();paint();
@@ -2236,8 +2246,8 @@ window.addEventListener("pageshow",()=>{
 $("#tutorialSheet").onclick=e=>{ if(e.target===$("#tutorialSheet")) closeTutorial(); };
 bindTabs();
 </script>
-<script src="./schedule_patch.js?v=1.12.0"></script>
-<script src="./sync_guard.js?v=1.12.0"></script>
+<script src="./schedule_patch.js?v=1.12.1"></script>
+<script src="./sync_guard.js?v=1.12.1"></script>
 <script>recoverActiveSessionFromIndexedDB();</script>
 </body>
 </html>

@@ -122,11 +122,11 @@ for(const mode of ['dumbbell','bodyweight']){
    const expectedCool=300;
    assert.equal(run('cooldownSeconds(currentWorkout())'),expectedCool);
    const estimate=[2648,2488,2504,2506,2411,2648,2458,2505,2593,2504,2730,2411,2505,2458][day];
-   const projected=mode==='dumbbell'?estimate:[2640,2639,2999,3100,2400,2600,2420][day%7];
+   const projected=mode==='dumbbell'?estimate:[2640,2639,2637,2626,2625,2622,2622][day%7];
    w.seconds=projected-expectedCool;
    run('Object.assign(sessionClockState(),{totalStart:Date.now(),totalMs:window.seconds*1000})');
    $('#nextBtn').click();
-   const extra=Math.max(0,2640-projected);
+   const extra=2640-projected>=15?2640-projected:0;
    assert.equal(!!$('#fillPlay'),extra>0);
    if(extra){
      assert.equal(run('sessionClockState().fill.limit'),extra);
@@ -134,7 +134,18 @@ for(const mode of ['dumbbell','bodyweight']){
      assert.match($('#tutorialContent').textContent,/左右併步/);
      $('#closeTutorialBtn').click();
      if(mode==='bodyweight'){
-       $('#fillSkip').click();
+       if(day%7===4){
+         assert.equal($('#fillClock').textContent,'00:15');
+         $('#fillPlay').click();date+=2000;run('renderWorkout()');
+         assert.equal($('#fillClock').textContent,'00:13');
+         $('#fillSkip').click();added=1;
+       }else if(day%7===5){
+         date+=15000;run('renderWorkout()');
+         assert(!$('#fillPlay'));
+       }else{
+         date+=4000;$('#fillPlay').click();
+         assert(!$('#fillPlay'));
+       }
      }else{
        $('#fillPlay').click();
        if(day===2){

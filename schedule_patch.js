@@ -1,6 +1,6 @@
 (() => {
-  if (window.__strengthFinalScheduleV1120) return;
-  window.__strengthFinalScheduleV1120 = true;
+  if (window.__strengthFinalScheduleV1121) return;
+  window.__strengthFinalScheduleV1121 = true;
 
 
   const cloneEx = (src, id, extra={}) => ({
@@ -402,6 +402,6 @@
 
   const planNote=document.querySelector("#planSection .small-note");
   if(planNote){
-    planNote.textContent="每天目標 40–50 分鐘。正式訓練後預留收操，預計不足 44 分鐘時自動安排輕鬆補時，可略過。前 3 次主訓練採適應版，伏地挺身 2 組 × 8 下，正式期 3 組 × 6 下。週一完成 B，週二取消反向飛鳥，步行增至 9 分鐘。啞鈴重量只計槓片，握桿和鎖扣另計。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
+    planNote.textContent="每天目標 40–50 分鐘。正式訓練後預留收操，距 44 分鐘尚差至少 15 秒才安排輕鬆補時，可略過。前 3 次主訓練採適應版，伏地挺身 2 組 × 8 下，正式期 3 組 × 6 下。週一完成 B，週二取消反向飛鳥，步行增至 9 分鐘。啞鈴重量只計槓片，握桿和鎖扣另計。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
   }
 })();
