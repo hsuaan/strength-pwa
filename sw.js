@@ -1,8 +1,8 @@
-const CACHE='strength-pwa-1.12.1.0';
+const CACHE='strength-pwa-1.13.0.0';
 const CORE=[
   './manifest.webmanifest',
-  './schedule_patch.js?v=1.12.1',
-  './sync_guard.js?v=1.12.1',
+  './schedule_patch.js?v=1.13.0',
+  './sync_guard.js?v=1.13.0',
   './icons/icon-180.png',
   './icons/icon-192.png',
   './icons/icon-512.png'

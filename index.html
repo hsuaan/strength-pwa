@@ -230,7 +230,7 @@ button:focus-visible{outline:3px solid rgba(17,17,17,.18);outline-offset:2px}
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.12.1</span></div>
+    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.13.0</span></div>
     <div class="top-actions">
       <button class="iconbtn cloud-mini" id="cloudBtn" aria-label="雲端同步"><span id="cloudDot" class="cloud-dot"></span><span>雲端</span></button>
       <button class="iconbtn install-mini" id="installBtn" aria-label="安裝 App"><span aria-hidden="true">＋</span><span>安裝</span></button>
@@ -1279,12 +1279,14 @@ function attachClock(ex,state){
  showTotal();
  const button=$("#workClock"), reset=$("#resetClock");
  const two=ex.prefix==="每側";
- const duration=ex.isTime?ex.target*(two?2:1):0;
+ const swap=ex.swap||0;
+ const duration=ex.isTime?ex.target*(two?2:1)+swap:0;
  const elapsed=()=> (state.elapsedMs||0)+(state.startedAt!=null?Math.max(0,Date.now()-state.startedAt):0);
  function paint(){
    const sec=Math.floor(elapsed()/1000);
    const running=state.startedAt!=null;
-   const side=two&&duration?(sec>=ex.target?"第 2 側":"第 1 側"):"";
+   const switching=swap&&sec>=ex.target&&sec<ex.target+swap;
+   const side=switching?"換側":two&&duration?(sec>=ex.target?"第 2 側":"第 1 側"):"";
    if(duration && sec>=duration){
      clearInterval(workTimer);workTimer=null;
      if(running){
@@ -1297,12 +1299,13 @@ function attachClock(ex,state){
    if(side==="第 2 側"&&!state.changed){
      state.changed=true;beep(700,.25);saveActiveSession();
    }
-   const display=duration?(two?ex.target-sec%ex.target:duration-sec):sec;
+   if(switching&&!state.switching){state.switching=true;beep(520,.15);}
+   const display=switching?ex.target+swap-sec:duration?(two&&sec<ex.target?ex.target-sec:duration-sec):sec;
    button.textContent=[side,formatClock(display),running?"暫停":elapsed()?"繼續":duration?"開始倒數":"開始碼表"].filter(Boolean).join(" · ");
  }
  function clear(){
    clearInterval(workTimer);workTimer=null;
-   state.startedAt=null;state.elapsedMs=0;state.changed=false;
+   state.startedAt=null;state.elapsedMs=0;state.changed=false;state.switching=false;
  }
  reset.onclick=()=>{clear();saveActiveSession();paint()};
  button.onclick=()=>{
@@ -1487,17 +1490,23 @@ function renderWorkout(){
        <div class="metric"><div class="label">${ex.isTime?'時間':'每組'}</div><div class="value">${repsText(ex)}</div></div>
      </div>
      ${weightGroupNote(ex)}
+     ${workout.exercises.some(x=>x.guided)&&(activeIndex===0||ex.guided&&!doneCount)?'<div class="small-note">預計全程 '+formatClock(plannedDuration().total)+' · 含補時 '+formatClock(plannedDuration().fill)+'</div>':""}
+     ${dosePanel(ex,state)}
      <div class="cues">${ex.cues.map(c=>`<div class="cue">${c}</div>`).join("")}</div>
      <div class="clock-row"><button class="cardio-start" id="workClock"></button><button id="resetClock">重設</button></div>
      <div class="sets">${setRows}</div>
      <div class="restbox" id="restbox"><div><div class="kicker" style="color:#aaa">REST</div><div class="resttime" id="resttime">${ex.rest}</div></div><div class="rest-actions"><button id="plusRest">+15s</button><button id="minusRest">-15s</button><button id="skipRest">跳過</button></div></div>
+     ${ex.guided&&!allDone?'<button class="secondary-btn" id="stopEarly">'+(state.feedback==="failed"?"已記錄未完成 · 取消":"無法完成剩餘組數")+'</button>':""}
+     ${state.feedback==="failed"?'<div class="groupnote">僅記錄已完成的組數。下次建議 '+doseLabel(ex,recommendDose(ex,"failed"))+'</div>':""}
      <div class="feedback ${allDone&&!ex.fixed?'show':''}" id="feedback">
        <div class="feedback-title">這個重量 / 難度怎麼樣？</div>
-       <div class="feedback-grid">
+       <div class="feedback-grid" style="grid-template-columns:repeat(${ex.guided?4:3},1fr)">
          <button data-feedback="light" class="${state.feedback==='light'?'selected':''}">😴 太輕</button>
          <button data-feedback="good" class="${state.feedback==='good'?'selected':''}">🙂 剛好</button>
-         <button data-feedback="heavy" class="${state.feedback==='heavy'?'selected':''}">😣 太重</button>
+         ${ex.guided?'<button data-feedback="hard" class="'+(state.feedback==='hard'?'selected':'')+'">吃力</button>':""}
+         <button data-feedback="heavy" class="${state.feedback==='heavy'?'selected':''}">${ex.guided?"太難":"😣 太重"}</button>
        </div>
+       ${ex.guided&&state.feedback?'<div class="groupnote" id="doseAdvice">下次建議　'+doseLabel(ex,recommendDose(ex,state.feedback))+'</div>':""}
      </div>
      <div class="navrow">
        <button class="prev" id="prevBtn" ${activeIndex===0?'disabled':''}>←</button>
@@ -1510,6 +1519,13 @@ function renderWorkout(){
  $("#detailBtn").onclick=()=>openTutorial(ex);
  $("#prevBtn").onclick=()=>{ if(activeIndex>0){if(state.startedAt!=null) $("#workClock").click();activeIndex--;stopRest();saveActiveSession();renderWorkout()} };
  $("#nextBtn").onclick=()=>nextExercise(ex);
+ if($("#stopEarly")) $("#stopEarly").onclick=()=>{
+   if(state.startedAt!=null) $("#workClock").click();
+   stopRest();setFeedback(ex,state.feedback==="failed"?null:"failed");
+ };
+ if($("#takeAdvice")) $("#takeAdvice").onclick=()=>changeDose(ex,state,previousAdvice(ex));
+ if($("#lighterDose")) $("#lighterDose").onclick=()=>changeDose(ex,state,{weight:ex.fallback,target:ex.target});
+ if($("#restoreDose")) $("#restoreDose").onclick=()=>changeDose(ex,state,state.originalDose,true);
  document.querySelectorAll("[data-feedback]").forEach(b=>b.onclick=()=>setFeedback(ex,b.dataset.feedback));
  if(restEndsAt&&restEndsAt>Date.now()) resumeRestTimer();
 }
@@ -1518,7 +1534,8 @@ function weightGroupNote(ex){
  if(settings.mode!=="dumbbell") return "";
  if(ex.bottle) return '<div class="groupnote">每手一瓶，約 500 mL 水。可先徒手練習。</div>';
  if(activeIndex===0 && currentWorkout().program && ["A","B"].includes(currentWorkoutKey)){
-   const prep=currentWorkoutKey==="A"?"單顆 4 → 每手 3 → 每手 2.5 kg":"單顆 4 → 每手 2.5 kg";
+   const prep=currentWorkout().exercises.map((_,i)=>prescribedExerciseAt(i)).filter(x=>x.weight&&!x.bottle)
+     .map(x=>x.weight).filter((v,i,a)=>v!==a[i-1]).join(" → ")+" kg";
    return '<div class="groupnote">起始配重（僅槓片） · '+prep+'。依當天動作卡調整。</div>';
  }
  if(ex.weight===0) return "";
@@ -1538,8 +1555,9 @@ function weightGroupNote(ex){
 function toggleSet(ex,i){
  const state=sessionState[ex.id];
  if(sessionClockState().totalStart==null) beginTotal();
- state.startedAt=null;state.elapsedMs=0;state.changed=false;
+ state.startedAt=null;state.elapsedMs=0;state.changed=false;state.switching=false;
  state.done[i]=!state.done[i];
+ state.feedback=null;
  saveActiveSession();
  if(state.done[i]){
    beep(520,.06);
@@ -1601,6 +1619,79 @@ function beep(freq,dur){
   o.start();o.stop(ctx.currentTime+dur);
  }catch(e){}
 }
+// Store advice with the completed workout. Only change a dose on explicit selection.
+function recommendDose(e,rating){
+ let {weight,target}=e;
+ if(rating==="failed") rating="heavy";
+ const step=e.isTime?5:1;
+ if(rating==="light"){
+   if(target<e.max) target=Math.min(e.max,target+step);
+   else if(weight>0&&!e.bottle){
+     const next=actualPlateWeights.find(w=>w>weight);
+     if(next){weight=next;target=e.min;}
+   }
+ }else if(rating==="hard"||rating==="heavy"){
+   const lower=actualPlateWeights.filter(w=>w<weight).pop();
+   if(rating==="heavy"&&lower&&!e.bottle) weight=lower;
+   target=Math.max(e.isTime?5:1,target-step*(rating==="heavy"?2:1));
+ }
+ return {weight,target};
+}
+function previousAdvice(ex){
+ for(const h of history){
+   if(h.mode!==settings.mode) continue;
+   const item=h.items?.find(i=>i.id===ex.id&&i.advice);
+   if(!item) continue;
+   const {weight,target}=item.advice;
+   if(!Number.isInteger(target)||target<1||target>ex.max) return null;
+   if(ex.bottle||!ex.weight?weight!==ex.weight:!actualPlateWeights.includes(weight)) return null;
+   return {weight,target};
+ }
+ return null;
+}
+function doseLabel(e,d){
+ const next={...e,...d};
+ return weightText(next)+" · "+repsText(next);
+}
+// Compare the full session against the 50-minute window before taking advice.
+function plannedDuration(change){
+ let load=0,sec=0,cool=0;
+ currentWorkout().exercises.forEach((_,i)=>{
+   const e={...prescribedExerciseAt(i),...(i===activeIndex?change:null)};
+   const tempo=e.isTime?1:e.svg==="cat"?6:/髖鉸鏈|硬舉|死蟲|鳥狗|旋轉|開書|轉體|靠牆天使|骨盆|滑行/.test(e.zh)?4:3;
+   const sides=e.prefix==="每側"?2:e.prefix==="每姿勢"?3:1;
+   const swap=["row","thread","wall","book","kneeSide"].includes(e.svg)?5:0;
+   sec+=(i?15:0)+e.sets*(tempo*sides*e.target+swap)+(e.sets-1)*e.rest;
+   if(e.stage==="收操")cool+=15;
+   if(e.weight&&!e.bottle){
+     if(load&&load!==e.weight)sec+=90;
+     load=e.weight;
+   }
+ });
+ const gap=2640+cool-sec;
+ const wait=gap>=15?15:0;
+ const fill=gap-wait>=15?gap-wait:0;
+ return {total:sec+wait+fill,fill};
+}
+function dosePanel(e,st){
+ if(!e.guided||st.done.some(Boolean)||st.startedAt!=null||st.elapsedMs) return "";
+ const advice=previousAdvice(e);
+ const choice=(id,label,d)=>'<button type="button" class="secondary-btn" id="'+id+'">'+label+' '+doseLabel(e,d)+'</button>';
+ const base=currentWorkout().exercises[activeIndex];
+ const trial=e.fallback&&e.weight===base.weight;
+ const over=advice&&plannedDuration(advice).total>3000&&plannedDuration(advice).total>plannedDuration().total;
+ return '<div class="small-note">'+(trial?'試重前確認上次姿勢穩定、還能多做 3 下。'+choice("lighterDose","改用原重量",{weight:e.fallback}):"")+
+ (advice?(advice.weight===e.weight&&advice.target===e.target?"上次建議與本次相同":over?"上次建議 "+doseLabel(e,advice)+"，估計超過 50 分鐘，保留原課表。":choice("takeAdvice","套用上次建議",advice)):"")+
+ (st.customDose?choice("restoreDose","還原",st.originalDose):"")+'</div>';
+}
+function changeDose(e,st,d,restore=false){
+ if(!d||st.done.some(Boolean)||st.startedAt!=null||st.elapsedMs)return;
+ st.originalDose??={weight:e.weight,target:e.target};
+ st.prescribedWeight=d.weight;
+ st.prescribedTarget=d.target;
+ st.customDose=!restore;
+ saveActiveSession();renderWorkout();
+}
 function setFeedback(ex,val){
  sessionState[ex.id].feedback=val; saveActiveSession(); renderWorkout();
 }
@@ -1652,7 +1743,7 @@ function adapt(ex,state){
 }
 function nextExercise(ex){
  const state=sessionState[ex.id];
- if(!state.done.every(Boolean)){ alert("先把這個動作的組數完成，再進下一個。"); return; }
+ if(!state.done.every(Boolean)&&!(ex.guided&&state.feedback==="failed")){ alert("先把這個動作的組數完成，再進下一個。"); return; }
  if(!ex.fixed&&!state.feedback){ alert("請先選擇這個動作的難度回饋。"); return; }
  if(activeIndex<currentWorkout().exercises.length-1){
    if(state.startedAt!=null) $("#workClock").click();
@@ -1669,7 +1760,7 @@ function finishWorkout(){
  const exercises=currentWorkout().exercises;
  const snapshot=exercises.map(e=>{
   const s=sessionState[e.id];
-  return {id:e.id,zh:e.zh,bottle:e.bottle,weight:s.prescribedWeight,target:s.prescribedTarget,sets:s.done.filter(Boolean).length,stage:e.stage,prefix:e.prefix,level:s.prescribedLevel,feedback:s.feedback,isTime:!!e.isTime};
+  return {id:e.id,zh:e.zh,bottle:e.bottle,weight:s.prescribedWeight,target:s.prescribedTarget,sets:s.done.filter(Boolean).length,stage:e.stage,prefix:e.prefix,level:s.prescribedLevel,feedback:s.feedback,advice:e.guided?recommendDose({...e,weight:s.prescribedWeight,target:s.prescribedTarget},s.feedback):undefined,isTime:!!e.isTime};
  });
  const at=snapshot.findIndex(item=>item.stage==="收操");
  if(at>=0) snapshot.splice(at,0,...fillItems(sessionClockState().fill));
@@ -1677,6 +1768,7 @@ function finishWorkout(){
  const program=currentWorkout().program||(modern?"1.9":undefined);
  const completed=history.filter(h=>h.program===program && /^Full Body [AB]/.test(h.workout)).length;
  if(["A","B"].includes(currentWorkoutKey)) exercises.filter(e=>!e.fixed).forEach(e=>{
+   if(e.guided)return;
    const st=sessionState[e.id];
    if(program==="1.12" && e.id==="v12_pushup" && completed<6) return;
    if(!modern || completed>=6 || st.feedback==="heavy"){
@@ -1708,7 +1800,7 @@ function renderPlan(){
    return `<div class="day ${i===t?'today':''}"><div><strong>${d.name}</strong><br><span>${d.label}</span></div><div>${right}</div></div>`;
  }).join("");
 }
-function feedbackText(v){ return v==="light"?"太輕":v==="heavy"?"太重／太累":"剛好"; }
+function feedbackText(v){ return v==="failed"?"未完成":v==="hard"?"吃力":v==="light"?"太輕":v==="heavy"?"太重／太累":"剛好"; }
 function makeSummary(h){
  if(!h) return "目前沒有訓練紀錄。";
  if(h.kind==="cardio") return `【有氧訓練回報】\n日期：${new Date(h.date).toLocaleString("zh-TW")}\n課程：${h.workout}\n時間：約 ${h.durationMin} 分鐘\n體感：${feedbackText(h.feedback)}\n\n請依這次體感幫我調整下一次有氧。`;
@@ -1718,7 +1810,7 @@ function makeSummary(h){
  h.items.forEach((i,idx)=>{
    const dose=i.level?`${i.level}｜${i.target}${i.isTime?"秒":"下"}`:(i.weight?`${i.bottle?"每手水瓶 ":""}${i.weight} kg｜${i.target}${i.isTime?"秒":"下"}`:`徒手｜${i.target}${i.isTime?"秒":"下"}`);
    if(i.stage && i.stage!==h.items[idx-1]?.stage) lines.push("【"+i.stage+"】");
-   lines.push(`${idx+1}. ${i.zh}｜${dose.replace("｜","｜"+(i.prefix||""))}${i.sets?" × "+i.sets+" 組":""}${i.feedback?"｜"+feedbackText(i.feedback):""}`);
+   lines.push(`${idx+1}. ${i.zh}｜${dose.replace("｜","｜"+(i.prefix||""))}${i.sets||i.feedback==="failed"?" × "+i.sets+" 組":""}${i.feedback?"｜"+feedbackText(i.feedback):""}`);
  });
  lines.push("", "請依這次紀錄幫我調整下一次訓練，並維持同重量動作盡量集中。");
  return lines.join("\n");
@@ -2246,8 +2338,8 @@ window.addEventListener("pageshow",()=>{
 $("#tutorialSheet").onclick=e=>{ if(e.target===$("#tutorialSheet")) closeTutorial(); };
 bindTabs();
 </script>
-<script src="./schedule_patch.js?v=1.12.1"></script>
-<script src="./sync_guard.js?v=1.12.1"></script>
+<script src="./schedule_patch.js?v=1.13.0"></script>
+<script src="./sync_guard.js?v=1.13.0"></script>
 <script>recoverActiveSessionFromIndexedDB();</script>
 </body>
 </html>
