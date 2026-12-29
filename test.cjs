@@ -19,10 +19,25 @@ for(const mode of ['dumbbell','bodyweight']){
  assert.equal(run('currentWorkoutKey'),key);
  run('renderPlan()');
  assert.equal(w.document.querySelectorAll('.day').length,7);
+ if(day===0){
+   for(const [limit,lengths] of [[0,[]],[9,[9]],[60,[60]],[61,[61]],[74,[74]],[75,[60,15]],[120,[60,60]],[134,[60,74]],[135,[60,60,15]],[302,[60,60,60,60,62]]]){
+     assert.deepEqual(Array.from(w.fillItems({limit,spent:limit*1000,closed:true}),x=>x.target),lengths);
+   }
+   assert.deepEqual(Array.from(w.fillItems({limit:135,spent:122000,closed:true}),x=>x.target),[60,60,2]);
+ }
  const before=run('JSON.stringify(progress)');
  if(key==='U'&&day===1){
    const legacy={...data};
    const old=run('currentState().activeSession');
+   const previous=JSON.parse(JSON.stringify(old));
+   delete previous.sessionState.v19_U1_scapWall;
+   delete previous.sessionState.v19_U1_wallHinge;
+   previous.sessionState.v19_U0_march.done[0]=true;
+   previous.activeIndex=1;
+   data={...legacy,strengthActiveSessionV1:JSON.stringify(previous)};
+   w.close();w=boot();
+   assert.equal(run('activeIndex'),1);
+   assert(!run('currentWorkout().exercises.some(e=>e.svg==="scapWall")'));
    old.version=4;
    const id=mode==='dumbbell'?'aux_curl':'aux_bw_triceps';
    old.sessionState={[id]:{done:[true,false],prescribedSets:2}};
@@ -32,6 +47,11 @@ for(const mode of ['dumbbell','bodyweight']){
    w=boot();assert.equal($('#todayPill').textContent,'✓ DONE');w.close();data=legacy;w=boot();
  }
  let added=0;
+ if(key==="U"){
+   const drills=run('currentWorkout().exercises.filter(e=>["scapWall","wallHinge"].includes(e.svg))');
+   assert.equal(drills.length,2);
+   for(const e of drills)assert(e.fixed&&e.isTime&&e.target===45&&e.sets===2&&e.rest===30);
+ }
  const n=run('currentWorkout().exercises.length');
  const exercises=run('currentWorkout().exercises');
  assert.equal(new Set(exercises.map(e=>e.id)).size,n);
@@ -49,6 +69,13 @@ for(const mode of ['dumbbell','bodyweight']){
  assert(!$('#tutorialContent').textContent.includes('undefined'));
  if($('#workClock')){
  $('#workClock').click();assert($('#workClock').textContent.includes('暫停'));$('#workClock').click();
+ }
+ if(['scapWall','wallHinge'].includes(exercises[i].svg)){
+   $('#resetClock').click();$('#workClock').click();date+=45000;run('renderWorkout()');
+   assert.match($('#workClock').textContent,/時間到/);
+   $('.donebtn').click();
+   assert.equal(run('restEndsAt-Date.now()'),30000);
+   run('stopRest()');
  }
  if(day===0 && i===0){
    $('#resetClock').click();$('#workClock').click();
@@ -79,7 +106,7 @@ for(const mode of ['dumbbell','bodyweight']){
  if(boundary){
    const expectedCool=['A','B'].includes(key)?300:360;
    assert.equal(run('cooldownSeconds(currentWorkout())'),expectedCool);
-   const estimate=[2648,2308,2504,2465,2411,2648,2458,2505,2413,2504,2730,2411,2505,2458][day];
+   const estimate=[2648,2488,2504,2506,2411,2648,2458,2505,2593,2504,2730,2411,2505,2458][day];
    const projected=mode==='dumbbell'?estimate:[2640,2639,2999,3100,2400,2600,2420][day%7];
    w.seconds=projected-expectedCool;
    run('Object.assign(sessionClockState(),{totalStart:Date.now(),totalMs:window.seconds*1000})');
@@ -95,7 +122,7 @@ for(const mode of ['dumbbell','bodyweight']){
        $('#fillSkip').click();
      }else{
        $('#fillPlay').click();
-       if(day===1){
+       if(day===2){
          date+=20000;$('#fillPlay').click();
          date+=50000;data={...w.localStorage};w.close();w=boot();
          assert.equal($('#fillClock').textContent,'00:40');
@@ -108,9 +135,18 @@ for(const mode of ['dumbbell','bodyweight']){
          date+=60000;data={...w.localStorage};w.close();w=boot();
          assert.equal($('#fillName').textContent,'原地踏步');
          date+=(extra-120)*1000;
+       }else if(day===3){
+         assert.equal(extra,134);
+         date+=60000;run('renderWorkout()');
+         assert.equal($('#fillClock').textContent,'01:14');
+         assert.match($('#fillRemaining').textContent,/接著收操/);
+         date+=61000;data={...w.localStorage};w.close();w=boot();
+         assert.equal($('#fillName').textContent,'交替腳跟點地');
+         assert.equal($('#fillClock').textContent,'00:13');
+         date+=13000;
        }else date+=extra*1000;
        run('renderWorkout()');
-       added=Math.ceil(extra/60);
+       added=Math.ceil(extra/60)-(extra>60&&extra%60>0&&extra%60<15?1:0);
        assert.equal(run('sessionSeconds(sessionClockState())')+expectedCool,2640);
        assert.equal(run('fillItems(sessionClockState().fill).reduce((n,e)=>n+e.target,0)'),extra);
      }

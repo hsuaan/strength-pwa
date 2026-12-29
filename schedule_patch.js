@@ -1,6 +1,6 @@
 (() => {
-  if (window.__strengthFinalScheduleV1100) return;
-  window.__strengthFinalScheduleV1100 = true;
+  if (window.__strengthFinalScheduleV1110) return;
+  window.__strengthFinalScheduleV1110 = true;
 
 
   const cloneEx = (src, id, extra={}) => ({
@@ -60,6 +60,8 @@
 
   // 每組為完整的計時段。左右側動作用相鄰的兩組輪替。
   const moves = {
+    scapWall:["站姿扶牆肩胛推撐","Wall Scapular Push-up","面牆站立，手掌與肩同高貼牆","手肘保持伸直，胸口緩慢靠近牆面","輕推牆面讓肩胛分開，來回練習","肩胛骨平順靠攏再分開","彎肘、聳肩或塌腰","92,14 M98 26L116 54L136 84H119 M99 31H49V21 M44 6V87 M73 51H98L91 45 M73 51L80 57"],
+    wallHinge:["扶牆胸椎伸展","Wall Thoracic Stretch","雙手扶牆，雙腳後退，膝蓋微彎","臀部向後移，胸口向下放鬆","緩慢回正再重複，保持自然呼吸","上背和肩膀周圍輕微伸展","腰部過度下凹或強壓肩膀","76,45 M87 38L143 39L134 61L144 84H123 M87 38L38 25V14 M33 6V87 M107 51V71L100 64 M107 71L114 64"],
     stepTouch:["左右併步","Step Touch","雙腳與髖同寬，膝蓋放鬆","向右踏一小步，左腳跟著輕點","換方向重複，保持輕鬆呼吸","重心平穩左右移動","交叉雙腳或跳躍","95,13 M95 25L95 50 M95 32L71 45L55 38 M95 32L119 45L135 38 M95 50L82 66L78 83H68 M95 50L120 66L142 83H152 M136 56H174L166 48 M174 56L166 64"],
     heelTap:["交替腳跟點地","Heel Tap","站穩，膝蓋微彎","一腳向前伸，腳尖朝上，腳跟輕點地面","收回腳步，再換另一腳","重心在支撐腳","用力蹬地或膝蓋鎖死","89,13 M89 25L94 52 M91 30L68 46L54 38 M91 30L114 47L130 36 M94 52L86 69L90 84H106 M94 52L121 66L145 84L155 72 M164 65V43L157 50 M164 43L171 50"],
 
@@ -218,7 +220,7 @@
     S:[["neck",2,20,20,"每側秒"],...["cross","chest","reach"].map(id=>[id,2,30,20,"每側秒"]),
       ["cat",2,10,30,"下"],["book",2,8,30,"每側下"],
       ...["twist","ham","calfWall"].map(id=>[id,2,30,30,"每側秒"]),["child",2,30,30]],
-    U:[["angel",2,10,45,"下"],["ytw",2,6,60,"每姿勢下"]],
+    U:[["angel",2,10,45,"下"],["scapWall",2,45,30],["wallHinge",2,45,30],["ytw",2,6,60,"每姿勢下"]],
     core:[["knee",2,10,45,"每側下"],["seated",2,8,30,"每側下"]]
   };
   function block(key,stage,rows){
@@ -286,9 +288,16 @@
         variant=sessionState["v19_"+key+"1_march"]?(key==="U"?"recovery":"intro"):"standard";
       }else if(set[key].exercises.some(ex=>sessionState[ex.id])) variant="legacy";
     }
-    const id=settings.mode+key+variant;
+    // Do not move the active index of a Tuesday already started in 1.10.
+    const oldTuesday=key==="U" && sessionState.v19_U0_march && !sessionState.v19_U1_scapWall &&
+      (activeIndex>0 || Object.values(sessionState).some(x=>x.done?.some(Boolean)||x.startedAt!=null||x.elapsedMs));
+    const id=settings.mode+key+variant+(oldTuesday?"-previous":"");
     if(!plans.has(id)) plans.set(id,{...build(set,key,variant),variant});
-    return plans.get(id);
+    const workout=plans.get(id);
+    if(oldTuesday && workout.exercises.some(e=>e.svg==="scapWall")){
+      workout.exercises=workout.exercises.filter(e=>!["scapWall","wallHinge"].includes(e.svg));
+    }
+    return workout;
   };
   for(const set of [baseWorkouts,bodyweightWorkouts]){
     for(const key of Object.keys(warm)){
@@ -309,6 +318,6 @@
 
   const planNote=document.querySelector("#planSection .small-note");
   if(planNote){
-    planNote.textContent="每天目標 40–50 分鐘。正式訓練後預留收操，預計不足 44 分鐘時自動安排輕鬆補時，可略過。前 3 次主訓練採適應版，輔助動作 2 組並加入 4 分鐘踏步。週一完成 B，週二改做 6 分鐘恢復活動取代手臂負重。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
+    planNote.textContent="每天目標 40–50 分鐘。正式訓練後預留收操，預計不足 44 分鐘時自動安排輕鬆補時，可略過。前 3 次主訓練採適應版，輔助動作 2 組並加入 4 分鐘踏步。週二包含扶牆肩胛推撐與胸椎伸展。週一完成 B，週二改做 6 分鐘恢復活動取代手臂負重。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
   }
 })();

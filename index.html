@@ -230,7 +230,7 @@ button:focus-visible{outline:3px solid rgba(17,17,17,.18);outline-offset:2px}
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.10.0</span></div>
+    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.11.0</span></div>
     <div class="top-actions">
       <button class="iconbtn cloud-mini" id="cloudBtn" aria-label="雲端同步"><span id="cloudDot" class="cloud-dot"></span><span>雲端</span></button>
       <button class="iconbtn install-mini" id="installBtn" aria-label="安裝 App"><span aria-hidden="true">＋</span><span>安裝</span></button>
@@ -1342,13 +1342,26 @@ function prepareFill(workout){
 function fillTime(f){
  return f.spent+(f.start==null?0:Math.max(0,Date.now()-f.start));
 }
+// A 1–14 second remainder extends the previous minute. A partial skip
+// still records the exercise actually shown, not a recomputed shorter plan.
+function fillSegment(total,elapsed){
+ const tail=total%60;
+ const merge=total>=60 && tail>0 && tail<15;
+ const last=Math.max(0,Math.ceil(total/60)-1-(merge?1:0));
+ const index=Math.min(Math.floor(elapsed/60),last);
+ return {index,end:index===last?total:(index+1)*60};
+}
 function fillItems(f){
  const items=[];
  if(!f?.closed) return items;
- for(let left=Math.floor(f.spent/1000);left>0;left-=60){
-   const [id,zh]=fillMoves[items.length%fillMoves.length];
-   items.push({id:"fill_"+id+"_"+items.length,zh,stage:"輕鬆補時",weight:0,
-     target:Math.min(60,left),sets:1,isTime:true});
+ const spent=Math.min(f.limit,Math.floor(f.spent/1000));
+ for(let at=0;at<spent;){
+   const {index,end}=fillSegment(f.limit,at);
+   const [id,zh]=fillMoves[index%fillMoves.length];
+   const stop=Math.min(end,spent);
+   items.push({id:"fill_"+id+"_"+index,zh,stage:"輕鬆補時",weight:0,
+     target:stop-at,sets:1,isTime:true});
+   at=stop;
  }
  return items;
 }
@@ -1367,7 +1380,7 @@ function renderFill(first){
    <div class="cardio-phase" id="fillRemaining"></div>
    <button class="cardio-start" id="fillPlay"></button>
    <button class="total-time" id="fillSkip">略過剩餘補時，直接收操 →</button>
-   <div class="small-note">全程目標 44 分鐘，已預留收操時間。每分鐘自動換動作。覺得疲累可隨時略過。</div>
+   <div class="small-note">全程目標 44 分鐘，已預留收操時間。每段 60 秒，最後不足 15 秒會併入前一段。覺得疲累可隨時略過。</div>
   </div>
  </div>`;
  const play=$("#fillPlay");
@@ -1383,9 +1396,9 @@ function renderFill(first){
    if(!$("#fillClock")) return;
    const active=Math.floor(fillTime(f)/1000);
    const elapsed=sessionSeconds(first);
-   const left=Math.min(f.limit-active,fillGoal-f.cool-elapsed);
+   const left=f.start!=null||f.spent?f.limit-active:Math.min(f.limit,fillGoal-f.cool-elapsed);
    if(left<=0){if(f.start!=null) beep(880,.25);finish();return}
-   const index=Math.floor(active/60);
+   const {index,end}=fillSegment(active+left,active);
    if(index!==previous){
      if(previous>=0) beep(700,.15);
      previous=index;
@@ -1395,9 +1408,9 @@ function renderFill(first){
      $("#fillCue").textContent=cue;
      $("#detailBtn").onclick=()=>openTutorial({id,svg:id,zh,en:"Active Recovery"});
    }
-   $("#fillClock").textContent=formatClock(Math.min(60-active%60,left));
+   $("#fillClock").textContent=formatClock(end-active);
    $("#fillTotal").textContent="全程 "+formatClock(elapsed);
-   $("#fillRemaining").textContent="補時剩餘 "+formatClock(left)+" · "+(left>60-active%60?"下一個 "+fillMoves[(index+1)%fillMoves.length][1]:"接著收操");
+   $("#fillRemaining").textContent="補時剩餘 "+formatClock(left)+" · "+(active+left>end?"下一個 "+fillMoves[(index+1)%fillMoves.length][1]:"接著收操");
    play.textContent=f.start!=null?"暫停補時與全程":f.spent?"繼續補時":"開始補時";
  }
  play.onclick=()=>{
@@ -1407,7 +1420,7 @@ function renderFill(first){
      first.totalStart=null;
    }else{
      if(first.totalStart==null) first.totalStart=Date.now();
-     f.limit=Math.min(f.limit,Math.floor(f.spent/1000)+fillGoal-f.cool-sessionSeconds(first));
+     if(!f.spent) f.limit=Math.max(0,Math.min(f.limit,fillGoal-f.cool-sessionSeconds(first)));
      f.start=Date.now();
    }
    saveActiveSession();paint();
@@ -2212,8 +2225,8 @@ window.addEventListener("pageshow",()=>{
 $("#tutorialSheet").onclick=e=>{ if(e.target===$("#tutorialSheet")) closeTutorial(); };
 bindTabs();
 </script>
-<script src="./schedule_patch.js?v=1.10.0"></script>
-<script src="./sync_guard.js?v=1.10.0"></script>
+<script src="./schedule_patch.js?v=1.11.0"></script>
+<script src="./sync_guard.js?v=1.11.0"></script>
 <script>recoverActiveSessionFromIndexedDB();</script>
 </body>
 </html>
