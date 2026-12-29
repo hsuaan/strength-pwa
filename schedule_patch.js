@@ -1,6 +1,6 @@
 (() => {
-  if (window.__strengthFinalScheduleV1130) return;
-  window.__strengthFinalScheduleV1130 = true;
+  if (window.__strengthFinalScheduleV1140) return;
+  window.__strengthFinalScheduleV1140 = true;
 
 
   const cloneEx = (src, id, extra={}) => ({
@@ -109,6 +109,8 @@
     hip:["跪姿髖屈肌伸展","Hip Flexor Stretch","單膝跪地，前腳踩穩","軀幹直立，髖部略向前移","每組左右兩側都要做","後腿髖部前側拉伸","腰部過度後仰","98,15 M98 28V51L58 50V83H41 M98 51L127 83H173 M98 30L84 47H60"],
     twist:["仰躺屈膝轉體","Supine Twist","仰躺，雙臂向兩側展開","雙膝併攏彎曲，緩慢倒向一側","每組左右兩側都要做","腰側溫和伸展","肩膀離地","99,15 M99 28V60L146 60L112 84 M31 34H166"],
     reach:["站姿側伸展","Side Reach","雙腳分開站穩","單手越過頭頂，身體向對側伸展","每組左右兩側都要做","軀幹側面伸展","身體向前傾","83,22 M91 34L104 55L80 83 M104 55L129 83 M91 34L107 10H68 M91 34L69 56"],
+    calfHold:["雙腳提踵・頂端停 1 秒","Paused Calf Raise","雙腳與髖同寬，扶穩固定支撐","用 1 秒踮起腳尖，保持 1 秒","用 2 秒慢慢放下腳跟","小腿收縮，重心均勻","彈跳、腳踝外翻","90,12 M90 25V49L83 77L96 85 M90 49L102 77L115 85 M90 31L127 36V85 M71 74V56 M66 61L71 56L76 61"],
+    calfSingle:["扶牆單腳提踵","Supported Single-leg Calf Raise","手扶穩固牆面，另一腳離地","站立腳踮起，保持骨盆平穩","慢慢放下，聽提示換邊","站立側小腿出力","借力跳起、身體側傾","85,12 M85 24L90 48V77L105 85 M90 48L107 60L74 67 M85 30L112 40L136 27 M140 8V85 M62 72V48 M57 53L62 48L67 53"],
     kneeSide:["屈膝側平板支撐","Bent-knee Side Plank","側躺屈膝，前臂貼地，手肘置於肩膀正下方","收腹抬髖，肩膀、髖部與膝蓋連成直線","保持呼吸，提示音響後換側，左右完成算一組","側腹和臀部外側出力","聳肩、骨盆往後翻或髖部下沉","37,21 M48 30L96 56L147 83L181 57 M48 30V83H15 M48 30L80 26L96 56"],
     heel:["仰躺腳跟滑行","Heel Slide","仰躺屈膝，腳掌著地","單側腳跟沿地板向前滑","收回再換腳，緩慢交替","腹部輕微出力","骨盆左右晃動","24,72 M37 80H97L130 43L153 81H166 M97 80H187"]
   };
@@ -325,7 +327,7 @@
     S:[["walkEasy",1,780],...["cross","chest","reach"].map(id=>[id,2,30,20,"每側秒"]),
        ["book",2,8,30,"每側下"],["twist",2,30,30,"每側秒"],["calfWall",2,30,30,"每側秒"]]
   };
-  function buildBalanced(set,key,variant,legacy=false){
+  function buildBalanced(set,key,variant,legacy=false,prior=false,fly=false){
     const intro=variant==="intro", recovery=variant==="recovery";
     const weighted=set===baseWorkouts;
     const mainDay=["A","B"].includes(key);
@@ -371,8 +373,9 @@
     const name=key==="U"?(recovery?"肩胛穩定＋核心恢復":"肩胛穩定＋後肩＋核心"):
       key==="F"?"下半身恢復＋伸展":set[key].name;
     if(!legacy && weighted){
-      warmup[0].id+="_13";
+      warmup[0].id+=prior?"_13":"_14";
       if(key==="U"){
+        if(recovery&&fly)main.splice(3,0,bottle("reverseFly"));
         const [side]=fixed(1,[["kneeSide",2,recovery?20:15,45,"每側秒"]]);
         main[main.findIndex(e=>e.svg==="plank")]={...side,weightMode:"體重",fixed:false,min:10,max:30,swap:5};
       }
@@ -383,10 +386,33 @@
         if(e.svg==="row") {e.max=15;if(!intro&&key==="B") e.target=12;}
         if(e.svg==="lateral") {e.max=20;if(!intro)e.target=15;}
         const trial={goblet:5.5,floorpress:4,rdl:3}[e.svg];
-        if(!intro&&trial){e.fallback=e.weight;e.weight=trial;}
+        if(prior){
+          if(!intro&&trial){e.fallback=e.weight;e.weight=trial;}
+          continue;
+        }
+        e.smart=true;
+        if(e.bottle)e.max=20;
+        const last=recentDoses(e.id)[0];
+        if(last&&["failed","heavy"].includes(last.feedback)){
+          // Avoid increasing sets after an incomplete session.
+          e.sets=Math.min(e.sets,Math.max(1,last.plannedSets||last.sets||1));
+          const easier=previousAdvice(e);
+          if(easier){
+            e.target=Math.min(e.target,easier.target);
+            e.weight=Math.min(e.weight,easier.weight);
+          }
+        }
+        if(!intro&&trial){
+          e.trial=trial;
+          if(readyForTrial(e)){
+            e.fallback=e.weight;
+            e.weight=trial;
+            if(e.svg!=="rdl")e.target=8;
+          }
+        }
       }
     }
-    return {name,variant,program:"1.12",duration:"40–50 分",times:mainDay?[6,33,5]:key==="W"||key==="S"?[7,32,5]:[8,31,5],
+    return {name:fly?"肩胛穩定＋後肩＋核心":name,variant,optionalFly:weighted&&!legacy&&!prior&&key==="U"&&recovery,fly,program:"1.12",duration:"40–50 分",times:mainDay?[6,33,5]:key==="W"||key==="S"?[7,32,5]:[8,31,5],
       exercises:[...warmup,...main,...fixed(2,finish)]};
   }
   const previousWorkout=currentWorkout;
@@ -395,11 +421,13 @@
     const set=settings.mode==="bodyweight"?bodyweightWorkouts:baseWorkouts;
     const variants=["intro","standard","recovery"];
     const old=variants.find(v=>sessionState["v12_"+key+"0_march_"+v]);
-    const saved=old||variants.find(v=>sessionState["v12_"+key+"0_march_"+v+"_13"]);
+    const prior=variants.find(v=>sessionState["v12_"+key+"0_march_"+v+"_13"]);
+    const saved=old||prior||variants.find(v=>sessionState["v12_"+key+"0_march_"+v+"_14"]);
     if(!saved && Object.keys(sessionState).length) return previousWorkout();
     const variant=saved||variantFor(key);
-    const id="balanced-"+settings.mode+key+variant+(old?"-old":"");
-    if(!plans.has(id)) plans.set(id,buildBalanced(set,key,variant,!!old));
+    const fly=key==="U"&&variant==="recovery"&&sessionState.v12_U0_march_recovery_14?.fly===true;
+    const id="balanced-"+settings.mode+key+variant+(old?"-old":prior?"-13":"-14")+(fly?"-fly":"");
+    if(!plans.has(id)) plans.set(id,buildBalanced(set,key,variant,!!old,!!prior,fly));
     return plans.get(id);
   };
   for(const key of Object.keys(warm)){
@@ -421,6 +449,6 @@
 
   const planNote=document.querySelector("#planSection .small-note");
   if(planNote){
-    planNote.textContent="每天目標 40–50 分鐘。正式訓練後預留收操，距 44 分鐘尚差至少 15 秒才安排輕鬆補時，可略過。前 3 次主訓練採適應版，伏地挺身 2 組 × 8 下，正式期 3 組 × 6 下。週一完成 B，週二取消反向飛鳥，步行增至 9 分鐘。啞鈴重量只計槓片，握桿和鎖扣另計。週三、五、日免器材，週日疲累可休息。正式期加重前確認上次姿勢穩定、還能多做 3 下。完成動作後選擇難度，下次可套用建議。Full Body A/B 依實際完成順序輪替。";
+    planNote.textContent="每天目標 40–50 分鐘。正式訓練後預留收操，距 44 分鐘尚差至少 15 秒才安排輕鬆補時，可略過。前 3 次主訓練採適應版，伏地挺身 2 組 × 8 下，正式期 3 組 × 6 下。週一完成 B 後，週二預設恢復版。肩膀恢復良好可在暖身時加做反向飛鳥。啞鈴重量只計槓片，握桿和鎖扣另計。週三、五、日免器材，週日疲累可休息。深蹲、臥推和硬舉連續兩次穩定達標才試重。完成動作後選擇難度，下次可套用建議。Full Body A/B 依實際完成順序輪替。";
   }
 })();
