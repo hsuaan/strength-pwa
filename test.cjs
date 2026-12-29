@@ -31,6 +31,7 @@ for(const mode of ['dumbbell','bodyweight']){
    w.close();data={...legacy,strengthHistory:JSON.stringify([{date:new Date(date).toISOString(),workout:'手臂＋核心｜短版',mode,items:[]}])};
    w=boot();assert.equal($('#todayPill').textContent,'✓ DONE');w.close();data=legacy;w=boot();
  }
+ let added=0;
  const n=run('currentWorkout().exercises.length');
  const exercises=run('currentWorkout().exercises');
  assert.equal(new Set(exercises.map(e=>e.id)).size,n);
@@ -74,7 +75,49 @@ for(const mode of ['dumbbell','bodyweight']){
  }
  while($('.donebtn:not(.done)')) $('.donebtn:not(.done)').click();
  if(!exercises[i].fixed) $('[data-feedback=good]').click();
- $('#nextBtn').click();
+ const boundary=exercises[i].stage==='正式訓練' && exercises[i+1]?.stage==='收操';
+ if(boundary){
+   const expectedCool=['A','B'].includes(key)?300:360;
+   assert.equal(run('cooldownSeconds(currentWorkout())'),expectedCool);
+   const estimate=[2648,2308,2504,2465,2411,2648,2458,2505,2413,2504,2730,2411,2505,2458][day];
+   const projected=mode==='dumbbell'?estimate:[2640,2639,2999,3100,2400,2600,2420][day%7];
+   w.seconds=projected-expectedCool;
+   run('Object.assign(sessionClockState(),{totalStart:Date.now(),totalMs:window.seconds*1000})');
+   $('#nextBtn').click();
+   const extra=Math.max(0,2640-projected);
+   assert.equal(!!$('#fillPlay'),extra>0);
+   if(extra){
+     assert.equal(run('sessionClockState().fill.limit'),extra);
+     assert($('#fillArt svg'));$('#detailBtn').click();
+     assert.match($('#tutorialContent').textContent,/左右併步/);
+     $('#closeTutorialBtn').click();
+     if(mode==='bodyweight'){
+       $('#fillSkip').click();
+     }else{
+       $('#fillPlay').click();
+       if(day===1){
+         date+=20000;$('#fillPlay').click();
+         date+=50000;data={...w.localStorage};w.close();w=boot();
+         assert.equal($('#fillClock').textContent,'00:40');
+         $('#fillPlay').click();
+         date+=40000;run('renderWorkout()');
+         assert.equal($('#fillName').textContent,'交替腳跟點地');
+         assert($('#fillArt svg'));$('#detailBtn').click();
+         assert.match($('#tutorialContent').textContent,/交替腳跟點地/);
+         $('#closeTutorialBtn').click();
+         date+=60000;data={...w.localStorage};w.close();w=boot();
+         assert.equal($('#fillName').textContent,'原地踏步');
+         date+=(extra-120)*1000;
+       }else date+=extra*1000;
+       run('renderWorkout()');
+       added=Math.ceil(extra/60);
+       assert.equal(run('sessionSeconds(sessionClockState())')+expectedCool,2640);
+       assert.equal(run('fillItems(sessionClockState().fill).reduce((n,e)=>n+e.target,0)'),extra);
+     }
+   }
+   assert.equal($('.phase-strip .selected').textContent.split(' ')[0],'收操');
+   $('#prevBtn').click();$('#nextBtn').click();assert(!$('#fillPlay'));
+ }else $('#nextBtn').click();
  }
  $('#finishHomeBtn').click();
  assert.equal($('#todayPill').textContent,'✓ DONE');
@@ -83,7 +126,7 @@ for(const mode of ['dumbbell','bodyweight']){
  if(!'AB'.includes(key)) assert.equal(run('JSON.stringify(progress)'),before);
  w.stale=JSON.parse(data.strengthActiveSessionV1);
  assert.equal(run('mergeStates({activeSession:window.stale},currentState()).activeSession'),null);
- assert.equal(run('history[0].items.length'),n);
+ assert.equal(run('history[0].items.length'),n+added);
  assert(!run('makeSummary(history[0])').includes('undefined'));
  data={...w.localStorage};w.close();
  console.log(mode,key,n);

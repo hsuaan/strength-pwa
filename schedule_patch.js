@@ -1,6 +1,6 @@
 (() => {
-  if (window.__strengthFinalScheduleV190) return;
-  window.__strengthFinalScheduleV190 = true;
+  if (window.__strengthFinalScheduleV1100) return;
+  window.__strengthFinalScheduleV1100 = true;
 
 
   const cloneEx = (src, id, extra={}) => ({
@@ -60,6 +60,9 @@
 
   // 每組為完整的計時段。左右側動作用相鄰的兩組輪替。
   const moves = {
+    stepTouch:["左右併步","Step Touch","雙腳與髖同寬，膝蓋放鬆","向右踏一小步，左腳跟著輕點","換方向重複，保持輕鬆呼吸","重心平穩左右移動","交叉雙腳或跳躍","95,13 M95 25L95 50 M95 32L71 45L55 38 M95 32L119 45L135 38 M95 50L82 66L78 83H68 M95 50L120 66L142 83H152 M136 56H174L166 48 M174 56L166 64"],
+    heelTap:["交替腳跟點地","Heel Tap","站穩，膝蓋微彎","一腳向前伸，腳尖朝上，腳跟輕點地面","收回腳步，再換另一腳","重心在支撐腳","用力蹬地或膝蓋鎖死","89,13 M89 25L94 52 M91 30L68 46L54 38 M91 30L114 47L130 36 M94 52L86 69L90 84H106 M94 52L121 66L145 84L155 72 M164 65V43L157 50 M164 43L171 50"],
+
     march:["原地踏步","March","站直放鬆肩膀","雙腳輪流抬起","配合手臂自然擺動","全身逐漸暖和","用力跺腳","100,13 M100 25V52L66 49V74 M100 52L110 85 M100 30L125 49L139 34 M100 30L75 44"],
     roll:["肩膀繞環","Shoulder Rolls","雙臂自然下垂","肩膀向上、向後、向下繞圈","前後方向各半","肩帶活動","頭部跟著轉","95,14 M95 26V60L77 85 M95 60L113 85 M71 31H119 M71 31V60 M119 31V60 M133 44A16 16 0 1 0 133 19L144 20 M133 19L135 10"],
     squat:["徒手深蹲","Air Squat","雙腳約肩寬","屈髖屈膝坐下","踩穩地板站起","腿部出力","膝蓋內夾","112,15 M106 26L78 54L124 54L118 83H139 M104 30H160 M78 54L103 63L94 83H109"],
@@ -178,7 +181,7 @@
     $("#planGrid").innerHTML=weekly.map((d,i)=>{
       let label=d.label;
       if(d.type==="main") label="Full Body A/B｜依實際完成順序";
-      const right=(i===t?"今天 · ":"")+minutes[d.type==="main"?"A":d.type].reduce((a,b)=>a+b)+" 分";
+      const right=(i===t?"今天 · ":"")+"40–50 分";
       if(d.type==="U" && i===t && variantFor("U")==="recovery") label="核心＋肩胛控制｜手臂恢復";
       return `<div class="day ${i===t?'today':''}"><div><strong>${d.name}</strong><br><span>${label}</span></div><div>${right}</div></div>`;
     }).join("");
@@ -257,7 +260,7 @@
     });
     if(intro) main.push(...block(key,1,[["march",1,240]]));
     const times=minutes[key];
-    return {name:source.name,duration:"約 "+times.reduce((a,b)=>a+b)+" 分",times,
+    return {name:source.name,duration:"40–50 分",times,
       exercises:[...block(key,0,warm[key]),...main,...block(key,2,cool[key])]};
   }
   function completedCount(){
@@ -306,6 +309,6 @@
 
   const planNote=document.querySelector("#planSection .small-note");
   if(planNote){
-    planNote.textContent="每天 40–50 分鐘，含暖身與收操。前 3 次主訓練採適應版，輔助動作 2 組並加入 4 分鐘踏步。週一完成 B，週二改做 6 分鐘恢復活動取代手臂負重。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
+    planNote.textContent="每天目標 40–50 分鐘。正式訓練後預留收操，預計不足 44 分鐘時自動安排輕鬆補時，可略過。前 3 次主訓練採適應版，輔助動作 2 組並加入 4 分鐘踏步。週一完成 B，週二改做 6 分鐘恢復活動取代手臂負重。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
   }
 })();

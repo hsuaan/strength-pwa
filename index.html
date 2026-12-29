@@ -230,7 +230,7 @@ button:focus-visible{outline:3px solid rgba(17,17,17,.18);outline-offset:2px}
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.9.0</span></div>
+    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.10.0</span></div>
     <div class="top-actions">
       <button class="iconbtn cloud-mini" id="cloudBtn" aria-label="雲端同步"><span id="cloudDot" class="cloud-dot"></span><span>雲端</span></button>
       <button class="iconbtn install-mini" id="installBtn" aria-label="安裝 App"><span aria-hidden="true">＋</span><span>安裝</span></button>
@@ -1261,7 +1261,7 @@ function showTotal(){
  const seconds=sessionSeconds(first);
  $("#totalTime").textContent="全程 "+formatClock(seconds)+" · "+(first.totalStart!=null?"暫停":seconds?"繼續":"開始");
  const hint=$("#finishHint");
- if(hint) hint.textContent=seconds>=3000?"已達 50 分鐘，可依體感縮短收操。":seconds<2400?"若想補足 40 分鐘，可在收操後輕鬆走動。":"已達 40 分鐘目標";
+ if(hint) hint.textContent=seconds>=3000?"已達 50 分鐘，可依體感縮短收操。":seconds<2400?"收操中 · 依體感完成即可。":"已達 40 分鐘目標";
 }
 setInterval(showTotal,1000);
 function attachClock(ex,state){
@@ -1320,6 +1320,103 @@ function attachClock(ex,state){
  paint();
 }
 
+// Keep the supplement inside the first exercise's saved state. The original
+// exercise indices stay stable across reloads, sync and older sessions.
+const fillMoves=[
+ ["stepTouch","左右併步","向旁跨一小步，另一腳輕點併攏，再換方向。"],
+ ["heelTap","交替腳跟點地","重心留在支撐腳，另一腳往前輕點腳跟，左右交替。"],
+ ["march","原地踏步","以能輕鬆說話的速度踏步，手臂自然擺動。"]
+];
+const fillGoal=44*60;
+function cooldownSeconds(workout){
+ return workout.exercises.filter(e=>e.stage==="收操").reduce((n,e)=>
+   n+e.sets*e.target*(e.prefix==="每側"?2:1)+(e.sets-1)*e.rest,0);
+}
+function prepareFill(workout){
+ const first=sessionClockState();
+ if(first.fill || (!first.totalMs && first.totalStart==null)) return;
+ const cool=cooldownSeconds(workout);
+ const seconds=fillGoal-sessionSeconds(first)-cool;
+ first.fill={cool,limit:Math.max(0,seconds),spent:0,start:null,closed:seconds<=0};
+}
+function fillTime(f){
+ return f.spent+(f.start==null?0:Math.max(0,Date.now()-f.start));
+}
+function fillItems(f){
+ const items=[];
+ if(!f?.closed) return items;
+ for(let left=Math.floor(f.spent/1000);left>0;left-=60){
+   const [id,zh]=fillMoves[items.length%fillMoves.length];
+   items.push({id:"fill_"+id+"_"+items.length,zh,stage:"輕鬆補時",weight:0,
+     target:Math.min(60,left),sets:1,isTime:true});
+ }
+ return items;
+}
+function renderFill(first){
+ const f=first.fill;
+ $("#todayContent").innerHTML=`
+ <div class="card">
+  <div class="workout-head"><div><div class="kicker">正式訓練已完成</div>
+   <div class="workout-title">收操前輕鬆補時</div></div><strong id="fillTotal"></strong></div>
+  <div class="phase-strip"><span>正式訓練 ✓</span><span class="selected">輕鬆補時</span><span>收操 ${f.cool/60}′</span></div>
+  <div class="exercise">
+   <div class="illustration" id="fillArt"></div>
+   <div class="exercise-name"><h2 id="fillName"></h2><button id="detailBtn" class="helpbtn">？怎麼做</button></div>
+   <div id="fillCue" class="cue"></div>
+   <div class="cardio-clock" id="fillClock"></div>
+   <div class="cardio-phase" id="fillRemaining"></div>
+   <button class="cardio-start" id="fillPlay"></button>
+   <button class="total-time" id="fillSkip">略過剩餘補時，直接收操 →</button>
+   <div class="small-note">全程目標 44 分鐘，已預留收操時間。每分鐘自動換動作。覺得疲累可隨時略過。</div>
+  </div>
+ </div>`;
+ const play=$("#fillPlay");
+ let previous=-1;
+ function finish(){
+   clearInterval(workTimer);workTimer=null;
+   f.spent=Math.min(fillTime(f),f.limit*1000);
+   f.start=null;f.closed=true;
+   if(first.totalStart==null) first.totalStart=Date.now();
+   saveActiveSession();renderWorkout();
+ }
+ function paint(){
+   if(!$("#fillClock")) return;
+   const active=Math.floor(fillTime(f)/1000);
+   const elapsed=sessionSeconds(first);
+   const left=Math.min(f.limit-active,fillGoal-f.cool-elapsed);
+   if(left<=0){if(f.start!=null) beep(880,.25);finish();return}
+   const index=Math.floor(active/60);
+   if(index!==previous){
+     if(previous>=0) beep(700,.15);
+     previous=index;
+     const [id,zh,cue]=fillMoves[index%fillMoves.length];
+     $("#fillArt").innerHTML=svgs[id];
+     $("#fillName").textContent=zh;
+     $("#fillCue").textContent=cue;
+     $("#detailBtn").onclick=()=>openTutorial({id,svg:id,zh,en:"Active Recovery"});
+   }
+   $("#fillClock").textContent=formatClock(Math.min(60-active%60,left));
+   $("#fillTotal").textContent="全程 "+formatClock(elapsed);
+   $("#fillRemaining").textContent="補時剩餘 "+formatClock(left)+" · "+(left>60-active%60?"下一個 "+fillMoves[(index+1)%fillMoves.length][1]:"接著收操");
+   play.textContent=f.start!=null?"暫停補時與全程":f.spent?"繼續補時":"開始補時";
+ }
+ play.onclick=()=>{
+   if(f.start!=null){
+     f.spent=fillTime(f);f.start=null;
+     first.totalMs=(first.totalMs||0)+Math.max(0,Date.now()-first.totalStart);
+     first.totalStart=null;
+   }else{
+     if(first.totalStart==null) first.totalStart=Date.now();
+     f.limit=Math.min(f.limit,Math.floor(f.spent/1000)+fillGoal-f.cool-sessionSeconds(first));
+     f.start=Date.now();
+   }
+   saveActiveSession();paint();
+ };
+ $("#fillSkip").onclick=finish;
+ workTimer=setInterval(paint,250);
+ paint();
+}
+
 function renderWorkout(){
  clearInterval(workTimer);
  workTimer=null;
@@ -1327,6 +1424,10 @@ function renderWorkout(){
  const ex=prescribedExerciseAt(activeIndex);
  const state=sessionState[ex.id]||{done:Array(ex.sets).fill(false),feedback:null};
  const workout=currentWorkout();
+ if(ex.stage==="收操" && workout.exercises[activeIndex-1]?.stage==="正式訓練"){
+   const first=sessionClockState();
+   if(first.fill && !first.fill.closed){renderFill(first);return}
+ }
  const phase=workout.exercises.filter(e=>e.stage===ex.stage);
  const note={intro:"適應期 · 輔助動作減量",recovery:"昨天完成 B · 手臂恢復",legacy:"接續舊版進度"}[workout.variant]||"進度自動保存";
  const doneCount=state.done.filter(Boolean).length;
@@ -1405,7 +1506,7 @@ function weightGroupNote(ex){
 
 function toggleSet(ex,i){
  const state=sessionState[ex.id];
- if(!sessionClockState().totalMs) beginTotal();
+ if(sessionClockState().totalStart==null) beginTotal();
  state.startedAt=null;state.elapsedMs=0;state.changed=false;
  state.done[i]=!state.done[i];
  saveActiveSession();
@@ -1523,6 +1624,8 @@ function nextExercise(ex){
  if(!ex.fixed&&!state.feedback){ alert("請先選擇這個動作的難度回饋。"); return; }
  if(activeIndex<currentWorkout().exercises.length-1){
    if(state.startedAt!=null) $("#workClock").click();
+   const workout=currentWorkout();
+   if(ex.stage==="正式訓練" && workout.exercises[activeIndex+1]?.stage==="收操") prepareFill(workout);
    activeIndex++;
    stopRest();
    saveActiveSession();
@@ -1536,6 +1639,8 @@ function finishWorkout(){
   const s=sessionState[e.id];
   return {id:e.id,zh:e.zh,weight:s.prescribedWeight,target:s.prescribedTarget,sets:s.done.filter(Boolean).length,stage:e.stage,prefix:e.prefix,level:s.prescribedLevel,feedback:s.feedback,isTime:!!e.isTime};
  });
+ const at=snapshot.findIndex(item=>item.stage==="收操");
+ if(at>=0) snapshot.splice(at,0,...fillItems(sessionClockState().fill));
  const modern=currentWorkout().variant!=="legacy";
  const completed=history.filter(h=>h.program==="1.9" && /^Full Body [AB]/.test(h.workout)).length;
  if(["A","B"].includes(currentWorkoutKey)) exercises.filter(e=>!e.fixed).forEach(e=>{
@@ -2107,8 +2212,8 @@ window.addEventListener("pageshow",()=>{
 $("#tutorialSheet").onclick=e=>{ if(e.target===$("#tutorialSheet")) closeTutorial(); };
 bindTabs();
 </script>
-<script src="./schedule_patch.js?v=1.9.0"></script>
-<script src="./sync_guard.js?v=1.9.0"></script>
+<script src="./schedule_patch.js?v=1.10.0"></script>
+<script src="./sync_guard.js?v=1.10.0"></script>
 <script>recoverActiveSessionFromIndexedDB();</script>
 </body>
 </html>
