@@ -1,10 +1,10 @@
-/* Strength PWA v1.15.0 — completed-workout precedence and safer cloud reconciliation.
+/* Strength PWA v1.16.0 — completed-workout precedence and safer cloud reconciliation.
    Keep user data in local storage + authenticated Supabase only. */
 (() => {
-  if (window.__strengthSyncGuardV1150) return;
-  window.__strengthSyncGuardV1150 = true;
+  if (window.__strengthSyncGuardV1160) return;
+  window.__strengthSyncGuardV1160 = true;
 
-  const VERSION = '1.15.0';
+  const VERSION = '1.16.0';
   const SESSION_KEY = 'strengthActiveSessionV1';
   const shortNames = new Set(['手臂＋核心｜短版', '上半身＋核心｜徒手短版']);
 
@@ -176,5 +176,5 @@
   const versionNode=document.querySelector('.brand span');
   if (versionNode) versionNode.textContent=`PWA ${VERSION}`;
   renderToday();
-  console.info('[Strength] completed-session sync guard v1.15.0 ready');
+  console.info('[Strength] completed-session sync guard v1.16.0 ready');
 })();

@@ -1,6 +1,6 @@
 (() => {
-  if (window.__strengthFinalScheduleV1150) return;
-  window.__strengthFinalScheduleV1150 = true;
+  if (window.__strengthFinalScheduleV1160) return;
+  window.__strengthFinalScheduleV1160 = true;
 
 
   const cloneEx = (src, id, extra={}) => ({
@@ -493,6 +493,20 @@
     ["chest",20,"換右前臂貼牆，肩膀放鬆。","右側"],
     ["breath",30,"放鬆下顎與肩膀，一手放腹部，慢慢呼吸。"]
   ];
+  function refreshCount(){
+    $("#neckCount").textContent="今日 "+storage.get("neckCount:"+dateKey(),0)+" 次";
+  }
+  refreshCount();
+  document.addEventListener("visibilitychange",refreshCount);
+  setInterval(refreshCount,30000);
+  $("#reviewForm").onsubmit=ev=>{
+    ev.preventDefault();
+    const date=dateKey(),logs=storage.get("strengthReviews",[]).filter(x=>x.date!==date);
+    logs.push({...Object.fromEntries(new FormData(ev.target)),date});
+    storage.set("strengthReviews",logs);
+    reviewPanel();
+  };
+  reviewPanel();
   const dialog=$("#neckDialog");
   let miniStart=null,miniMs=0,miniTimer=null,shown=-1;
   const miniElapsed=()=>miniMs+(miniStart===null?0:Math.max(0,Date.now()-miniStart));
@@ -505,7 +519,14 @@
     let index=0,left=elapsed;
     while(index<rounds.length&&left>=rounds[index][1])left-=rounds[index++][1];
     const done=index===rounds.length;
-    if(done) pauseMini();
+    if(done){
+      pauseMini();
+      if(shown!==index){
+        const k="neckCount:"+dateKey();
+        storage.set(k,storage.get(k,0)+1);
+        refreshCount();
+      }
+    }
     if(shown!==index){
       if(shown>=0&&index>shown)beep(done?880:660,.22);
       shown=index;

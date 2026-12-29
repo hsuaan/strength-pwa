@@ -16,6 +16,37 @@ for(const mode of ['dumbbell','bodyweight']){
  }
  let w=boot();
  const $=sel=>w.document.querySelector(sel),run=s=>w.eval(s);
+ const pick=k=>$(' [data-condition="'+k+'"]').click();
+ if(day===0){
+   pick('red');assert(!$('#workClock'));
+   pick('orange');assert.equal(w.plannedDuration().fill,0);
+   assert(w.currentWorkout().exercises.some((e,i)=>w.prescribedExerciseAt(i).sets<e.sets));
+   pick('yellow');assert(w.limited());
+   const form=$('#reviewForm');
+   for(const [k,v] of Object.entries({kg:46,power:'8',neck:0,pose:'ok'}))form.elements[k].value=v;
+   form.requestSubmit();form.requestSubmit();assert.equal(JSON.parse(w.localStorage.strengthReviews).length,1);
+ }
+ pick('green');
+ assert(w.plannedDuration().total>=2400&&w.plannedDuration().total<=3000);
+ console.log("green",mode,day,w.plannedDuration().total);
+ if(day===0){
+   pick("orange");
+   run("sessionClockState().totalMs=100;prepareFill(currentWorkout())");
+   assert.equal(run("sessionClockState().fill.limit"),0);
+   run("delete sessionClockState().fill;delete sessionClockState().totalMs");
+ }
+ if(mode==="dumbbell"&&day===3){
+   const idx=w.currentWorkout().exercises.findIndex(e=>e.svg==="row");
+   const row=w.currentWorkout().exercises[idx];
+   const old=w.recentDoses(row.id)[0];
+   const original={...old};
+   old.target=9;old.weight=3;pick("green");
+   assert.equal(w.prescribedExerciseAt(idx).target,9);
+   assert.equal(w.prescribedExerciseAt(idx).weight,3);
+   Object.assign(old,original);
+ }
+ pick('base');
+
  assert.equal(run('currentWorkoutKey'),key);
  if(mode==='dumbbell'&&[7,10,12].includes(day)){
    const original=data;
@@ -74,7 +105,7 @@ for(const mode of ['dumbbell','bodyweight']){
      assert($('#neckArt svg'));$('#neckPlay').click();tick(secs);
      assert.match($('#neckTitle').textContent,name);
    }
-   assert.equal($('#neckProgress').value,180);
+   assert.equal($('#neckProgress').value,180);assert.match($('#neckCount').textContent,/1 次/);
    $('#neckReset').click();
    const realInterval=w.setInterval;
    let pulse;
@@ -111,7 +142,7 @@ for(const mode of ['dumbbell','bodyweight']){
    data={...legacy,strengthActiveSessionV1:JSON.stringify(old)};
    w.close();w=boot();assert($('.donebtn.done'));assert.equal(w.document.querySelectorAll('.donebtn').length,2);
    w.close();data={...legacy,strengthHistory:JSON.stringify([{date:new Date(date).toISOString(),workout:'手臂＋核心｜短版',mode,items:[]}])};
-   w=boot();assert.equal($('#todayPill').textContent,'✓ DONE');w.close();data=legacy;w=boot();
+   w=boot();assert.equal($('#todayPill').textContent,'✓ DONE');w.close();data=legacy;w=boot();pick("base");
  }
  let added=0;
  if(key==="U"){
@@ -167,6 +198,10 @@ for(const mode of ['dumbbell','bodyweight']){
  if(key==='U')assert.equal(exercises.some(e=>e.svg==='reverseFly'),day===1||mode==='dumbbell'&&day===8);
  for(let i=0;i<n;i++){
  assert($('#workClock'));
+ if(day===0&&exercises[i].svg==="row"&&mode==="dumbbell"){
+   $("#doseTarget").value="9";$("#manualDose").click();
+   assert.equal(w.prescribedExerciseAt(i).target,9);$("#restoreDose").click();
+ }
  assert.equal(run('activeIndex'),i);
  assert.equal($('.phase-strip .selected').textContent.split(' ')[0],exercises[i].stage);
  assert($('.illustration svg'));
@@ -189,6 +224,16 @@ for(const mode of ['dumbbell','bodyweight']){
      run('renderWorkout()');assert.match($('#workClock').textContent,/時間到/);
      $('#resetClock').click();$('#restoreDose').click();
    }
+ }
+ if(exercises[i].svg==="rotate"&&exercises[i].posture&&day===1){
+   for(let n=1;n<=5;n++){
+     $("#rotUp").click();assert.equal(run("sessionState.posture_rotate.rotation"),n);
+     assert($(".illustration svg")&&$("#workClock"));
+   }
+   assert.equal(w.prescribedExerciseAt(i).target,12);
+   assert.equal(w.prescribedExerciseAt(i).weight,.5);
+   assert.equal(w.prescribedExerciseAt(i).rest,45);
+   for(let n=5;n;n--)$("#rotDown").click();
  }
  if(exercises[i].posture){
    const e=exercises[i];
