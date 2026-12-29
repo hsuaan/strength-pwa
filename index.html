@@ -221,7 +221,7 @@ button:focus-visible{outline:3px solid rgba(17,17,17,.18);outline-offset:2px}
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.4</span></div>
+    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.8.0</span></div>
     <div class="top-actions">
       <button class="iconbtn cloud-mini" id="cloudBtn" aria-label="雲端同步"><span id="cloudDot" class="cloud-dot"></span><span>雲端</span></button>
       <button class="iconbtn install-mini" id="installBtn" aria-label="安裝 App"><span aria-hidden="true">＋</span><span>安裝</span></button>
@@ -243,8 +243,8 @@ button:focus-visible{outline:3px solid rgba(17,17,17,.18);outline-offset:2px}
 
   <section id="planSection" class="section">
     <div class="hero">
-      <div><h1>每週計畫</h1><div class="sub">新手版｜先穩定，再加難度</div></div>
-      <div class="pill">4–5 天活動</div>
+      <div><h1>每週計畫</h1><div class="sub">全身重訓、核心與伸展</div></div>
+      <div class="pill">每週 7 天</div>
     </div>
     <div class="card" style="padding:14px">
       <div class="kicker">WEEKLY RHYTHM</div>
@@ -587,7 +587,7 @@ function readActiveSession(){
  try{return JSON.parse(localStorage.getItem(ACTIVE_SESSION_KEY))}catch{return null}
 }
 function activeSessionIsToday(s){
- return !!s && s.date===dateKey() && ["A","B"].includes(s.workoutKey) && ["dumbbell","bodyweight"].includes(s.mode);
+ return !!s && s.date===dateKey() && Object.hasOwn(baseWorkouts,s.workoutKey) && s.workoutKey===getTodayPlan().type && ["dumbbell","bodyweight"].includes(s.mode);
 }
 function openSessionDB(){
  return new Promise((resolve,reject)=>{
@@ -636,9 +636,9 @@ async function idbClearActiveSession(){
  }catch(e){}
 }
 function makeActiveSessionPayload(){
- if(!currentWorkoutKey || !["A","B"].includes(currentWorkoutKey)) return null;
+ if(!currentWorkoutKey || currentWorkoutKey!==getTodayPlan().type) return null;
  return {
-   version:2,
+   version:4,
    date:dateKey(),
    workoutKey:currentWorkoutKey,
    mode:settings.mode,
@@ -768,7 +768,7 @@ function nextStrengthAfter(fromDate=new Date(),skipToday=false){
  for(let i=skipToday?1:0;i<=14;i++){
    const d=new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()+i);
    const p=planForDate(d);
-   if(p.type==="A"||p.type==="B") return {date:d,plan:p};
+   if(Object.hasOwn(baseWorkouts,p.type)) return {date:d,plan:p};
  }
  return null;
 }
@@ -778,7 +778,7 @@ function shortDate(d){
 function modeLabel(mode){ return mode==="bodyweight"?"只有徒手":"有啞鈴"; }
 function nextWorkoutHTML(next){
  if(!next) return "";
- return `<div class="next-card"><div><div class="when">下一次重訓</div><strong>${shortDate(next.date)}・${next.plan.label}</strong></div><div class="arrow">→</div></div>`;
+ return `<div class="next-card"><div><div class="when">下一次訓練</div><strong>${shortDate(next.date)}・${next.plan.label}</strong></div><div class="arrow">→</div></div>`;
 }
 function keyFor(ex){ return ex.id; }
 function applyProgress(ex){
@@ -948,7 +948,7 @@ function openTutorial(ex){
      <div class="tutorial-note"><b>常見錯誤</b>${t.mistakes}</div>
    </div>
    <div class="tutorial-source">
-     <a href="${t.url}" target="_blank" rel="noopener">${t.source} ↗</a>
+     ${t.url?`<a href="${t.url}" target="_blank" rel="noopener">${t.source} ↗</a>`:""}
      <button id="closeTutorialBtn2">回去訓練</button>
    </div>
    <div class="small-note">外部頁面是額外示範；實際以你目前 App 顯示的動作版本與次數為準。若出現尖銳疼痛就停止。</div>`;
@@ -978,6 +978,8 @@ function weightText(ex){
 function repsText(ex){ return ex.isTime?`${ex.target} 秒`:`${ex.target} 下`; }
 
 function renderToday(){
+ clearInterval(workTimer); workTimer=null;
+ clearInterval(workTimer); workTimer=null;
  const now=new Date();
  const pending=readActiveSession();
  if(activeSessionIsToday(pending)) loadActiveSession(pending);
@@ -988,6 +990,7 @@ function renderToday(){
  $("#todaySub").textContent = now.toLocaleDateString("zh-TW",{month:"long",day:"numeric",weekday:"long"});
  document.querySelectorAll(".mode-btn").forEach(b=>b.classList.toggle("active",b.dataset.mode===settings.mode));
 
+ $("#modeSwitch").style.display=["W","F","S"].includes(plan.type)?"none":"";
  const completed=anyStrengthEntryOn(now);
  if((plan.type==="A"||plan.type==="B") && completed){
    const next=nextStrengthAfter(now,true);
@@ -1014,7 +1017,7 @@ function renderToday(){
    return;
  }
 
- if(plan.type==="A"||plan.type==="B"){
+ if(Object.hasOwn(baseWorkouts,plan.type)){
    if(!activeSessionIsToday(readActiveSession())) currentWorkoutKey=plan.type;
    if(Object.keys(sessionState).length===0) restoreActiveSessionForCurrentWorkout();
    const w=currentWorkout();
@@ -1227,7 +1230,10 @@ function initSession(){
  });
  saveActiveSession();
 }
+let workTimer=null;
 function renderWorkout(){
+ clearInterval(workTimer);
+ workTimer=null;
  initSession();
  const ex=prescribedExerciseAt(activeIndex);
  const state=sessionState[ex.id]||{done:Array(ex.sets).fill(false),feedback:null};
@@ -1261,6 +1267,7 @@ function renderWorkout(){
      </div>
      ${weightGroupNote(ex)}
      <div class="cues">${ex.cues.map(c=>`<div class="cue">${c}</div>`).join("")}</div>
+     ${ex.isTime?'<button class="cardio-start" id="workClock">開始動作計時</button>':""}
      <div class="sets">${setRows}</div>
      <div class="restbox" id="restbox"><div><div class="kicker" style="color:#aaa">REST</div><div class="resttime" id="resttime">${ex.rest}</div></div><div class="rest-actions"><button id="minusRest">-15s</button><button id="skipRest">跳過</button></div></div>
      <div class="feedback ${allDone?'show':''}" id="feedback">
@@ -1277,6 +1284,28 @@ function renderWorkout(){
      </div>
    </div>
  </div>`;
+ const clock=$("#workClock");
+ if(clock) clock.onclick=()=>{
+   if(workTimer){
+     clearInterval(workTimer);
+     workTimer=null;
+     clock.textContent="重新計時";
+     return;
+   }
+   stopRest();
+   const end=Date.now()+ex.target*1000;
+   clock.textContent=ex.target+" 秒 · 停止";
+   workTimer=setInterval(()=>{
+     const left=Math.ceil((end-Date.now())/1000);
+     if(left>0) clock.textContent=left+" 秒 · 停止";
+     else{
+       clearInterval(workTimer);
+       workTimer=null;
+       clock.textContent="時間到 · 再計時";
+       beep(880,.3);
+     }
+   },200);
+ };
  document.querySelectorAll(".donebtn").forEach(b=>b.onclick=()=>toggleSet(ex,+b.dataset.set));
  $("#detailBtn").onclick=()=>openTutorial(ex);
  $("#prevBtn").onclick=()=>{ if(activeIndex>0){activeIndex--;stopRest();saveActiveSession();renderWorkout()} };
@@ -1414,7 +1443,7 @@ function adapt(ex,state){
 function nextExercise(ex){
  const state=sessionState[ex.id];
  if(!state.done.every(Boolean)){ alert("先把這個動作的組數完成，再進下一個。"); return; }
- if(!state.feedback){ alert("請先選「太輕 / 剛好 / 太重」，系統才能調整下次難度。"); return; }
+ if(!state.feedback){ alert("請先選擇這個動作的難度回饋。"); return; }
  if(activeIndex<currentWorkout().exercises.length-1){
    activeIndex++;
    stopRest();
@@ -1426,12 +1455,12 @@ function finishWorkout(){
  const exercises=currentWorkout().exercises;
  const snapshot=exercises.map(e=>{
   const s=sessionState[e.id];
-  return {id:e.id,zh:e.zh,weight:s.prescribedWeight,target:s.prescribedTarget,level:s.prescribedLevel,feedback:s.feedback,isTime:!!e.isTime};
+  return {id:e.id,zh:e.zh,weight:s.prescribedWeight,target:s.prescribedTarget,sets:s.done.filter(Boolean).length,sets:s.done.filter(Boolean).length,level:s.prescribedLevel,feedback:s.feedback,isTime:!!e.isTime};
  });
- exercises.forEach(e=>adapt(e,sessionState[e.id]));
+ if(["A","B"].includes(currentWorkoutKey)) exercises.forEach(e=>adapt(e,sessionState[e.id]));
  storage.set("strengthProgress",progress);
 
- const entry={date:new Date().toISOString(),workout:currentWorkout().name,mode:settings.mode,items:snapshot};
+ const entry={date:new Date().toISOString(),workout:currentWorkout().name,mode:["W","F","S"].includes(currentWorkoutKey)?"bodyweight":settings.mode,items:snapshot};
  history.unshift(entry);
  history=history.slice(0,40); storage.set("strengthHistory",history);
  const summary=makeSummary(entry);
@@ -1457,7 +1486,7 @@ function makeSummary(h){
  const lines=["【增肌訓練回報】",`日期：${new Date(h.date).toLocaleString("zh-TW")}`,`模式：${mode}`,`課表：${h.workout}`,""];
  h.items.forEach((i,idx)=>{
    const dose=i.level?`${i.level}｜${i.target}${i.isTime?"秒":"下"}`:(i.weight?`${i.weight} kg｜${i.target}${i.isTime?"秒":"下"}`:`徒手｜${i.target}${i.isTime?"秒":"下"}`);
-   lines.push(`${idx+1}. ${i.zh}｜${dose}｜${feedbackText(i.feedback)}`);
+   lines.push(`${idx+1}. ${i.zh}｜${dose}${i.sets?" × "+i.sets+" 組":""}｜${feedbackText(i.feedback)}`);
  });
  lines.push("", "請依這次紀錄幫我調整下一次訓練，並維持同重量動作盡量集中。");
  return lines.join("\n");
@@ -1983,8 +2012,10 @@ window.addEventListener("pageshow",()=>{
 });
 
 $("#tutorialSheet").onclick=e=>{ if(e.target===$("#tutorialSheet")) closeTutorial(); };
-bindTabs(); renderToday();
-recoverActiveSessionFromIndexedDB();
+bindTabs();
 </script>
+<script src="./schedule_patch.js?v=1.8.0"></script>
+<script src="./sync_guard.js?v=1.8.0"></script>
+<script>recoverActiveSessionFromIndexedDB();</script>
 </body>
 </html>

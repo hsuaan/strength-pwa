@@ -1,10 +1,10 @@
-/* Strength PWA v1.7.5 — completed-workout precedence and safer cloud reconciliation.
+/* Strength PWA v1.8.0 — completed-workout precedence and safer cloud reconciliation.
    Keep user data in local storage + authenticated Supabase only. */
 (() => {
-  if (window.__strengthSyncGuardV175) return;
-  window.__strengthSyncGuardV175 = true;
+  if (window.__strengthSyncGuardV180) return;
+  window.__strengthSyncGuardV180 = true;
 
-  const VERSION = '1.7.5';
+  const VERSION = '1.8.0';
   const SESSION_KEY = 'strengthActiveSessionV1';
   const shortNames = new Set(['手臂＋核心｜短版', '上半身＋核心｜徒手短版']);
 
@@ -16,8 +16,8 @@
     if (!Array.isArray(entries) || !day || !key) return null;
     return entries.find(h => {
       if (!h || h.kind === 'cardio' || localDateOf(h.date) !== day) return false;
-      if (key === 'U') return shortNames.has(h.workout);
-      if (key === 'A' || key === 'B') return String(h.workout || '') === `Full Body ${key}`;
+      if (key === 'U' && shortNames.has(h.workout)) return true;
+      if (baseWorkouts[key]?.name === h.workout || bodyweightWorkouts[key]?.name === h.workout) return true;
       return false;
     }) || null;
   }
@@ -70,8 +70,8 @@
     retireCompletedLocalSession();
     const now = new Date();
     const plan = getTodayPlan();
-    if (plan.type === 'U') {
-      const done = completedForKey(history, dateKey(now), 'U');
+    if (['U','W','F','S'].includes(plan.type)) {
+      const done = completedForKey(history, dateKey(now), plan.type);
       if (done) {
         renderedDateKey = dateKey(now);
         $('#modeSwitch').style.display='none';
@@ -83,7 +83,7 @@
           <div class="card status-card">
             <div class="status-main"><div class="status-icon">✓</div>
               <div class="status-copy">
-                <div class="kicker">SHORT SESSION COMPLETE</div>
+                <div class="kicker">SESSION COMPLETE</div>
                 <h2>${done.workout}</h2>
                 <p>${modeLabel(done.mode)}｜已儲存完成紀錄，今天不用重做。</p>
               </div>
@@ -175,5 +175,5 @@
   const versionNode=document.querySelector('.brand span');
   if (versionNode) versionNode.textContent=`PWA ${VERSION}`;
   renderToday();
-  console.info('[Strength] completed-session sync guard v1.7.5 ready');
+  console.info('[Strength] completed-session sync guard v1.8.0 ready');
 })();

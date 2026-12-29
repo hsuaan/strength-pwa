@@ -1,15 +1,8 @@
 (() => {
-  if (window.__strengthFinalScheduleV175) return;
-  window.__strengthFinalScheduleV175 = true;
+  if (window.__strengthFinalScheduleV180) return;
+  window.__strengthFinalScheduleV180 = true;
 
-  const VERSION = "1.7.5";
-  const AUX_KEYS = new Set(["U"]);
-  const ALL_KEYS = new Set(["A","B","U"]);
 
-  // 短版動作擁有獨立訓練進度，但示意圖必須沿用原動作的圖檔 key。
-  // 原版 renderWorkout 使用 svgs[ex.svg || ex.id]。
-  // 沒有這一行時 aux_curl / aux_triceps / aux_deadbug / aux_plank
-  // 會找不到對應 SVG，讓示意區顯示字串 undefined。
   const cloneEx = (src, id, extra={}) => ({
     ...src,
     id,
@@ -33,154 +26,79 @@
     return null;
   };
 
-  // 週二：20 分鐘左右的輔助阻力訓練。
   // 使用獨立 ID，不會和 Full Body A/B 的正式進度混在一起。
   baseWorkouts.U = {
-    name:"手臂＋核心｜短版",
-    duration:"約 20 分",
+    name:"手臂＋核心｜完整版",
+    duration:"40–50 分",
     exercises:[
-      cloneEx(findBase("curl"),"aux_curl",{weight:3,target:8,sets:2}),
-      cloneEx(findBase("triceps"),"aux_triceps",{weight:3,target:8,sets:2}),
-      cloneEx(findBase("deadbug"),"aux_deadbug",{target:8,sets:2}),
-      cloneEx(findBase("plank"),"aux_plank",{target:20,sets:2})
+      cloneEx(findBase("curl"),"aux_curl",{weight:3,target:8,sets:3}),
+      cloneEx(findBase("triceps"),"aux_triceps",{weight:3,target:8,sets:3}),
+      cloneEx(findBase("deadbug"),"aux_deadbug",{target:8,sets:3}),
+      cloneEx(findBase("plank"),"aux_plank",{target:20,sets:3})
     ]
   };
 
   bodyweightWorkouts.U = {
-    name:"上半身＋核心｜徒手短版",
-    duration:"約 20 分",
+    name:"上半身＋核心｜徒手完整版",
+    duration:"40–50 分",
     exercises:[
-      cloneEx(findBW("bw_triceps"),"aux_bw_triceps",{target:5,sets:2}),
-      cloneEx(findBW("bw_back"),"aux_bw_back",{target:8,sets:2}),
-      cloneEx(findBW("bw_deadbug"),"aux_bw_deadbug",{target:6,sets:2}),
-      cloneEx(findBW("bw_plank"),"aux_bw_plank",{target:20,sets:2})
+      cloneEx(findBW("bw_triceps"),"aux_bw_triceps",{target:5,sets:3}),
+      cloneEx(findBW("bw_back"),"aux_bw_back",{target:8,sets:3}),
+      cloneEx(findBW("bw_deadbug"),"aux_bw_deadbug",{target:6,sets:3}),
+      cloneEx(findBW("bw_plank"),"aux_bw_plank",{target:20,sets:3})
     ]
   };
 
-  // U 課表在主程式建立 knownExerciseIds 之後才建立，需補登錄，
-  // 才能讓「匯入教練調整」接受週二短版的獨立進度 ID。
-  [
-    ...baseWorkouts.U.exercises,
-    ...bodyweightWorkouts.U.exercises
-  ].forEach(ex=>knownExerciseIds.add(ex.id));
+  baseWorkouts.U.exercises.push(
+    cloneEx(findBase("pushup"),"aux_push",{sets:3}),
+    cloneEx(findBase("row"),"aux_row",{sets:3})
+  );
+  bodyweightWorkouts.U.exercises.push(
+    cloneEx(findBW("bw_snow"),"aux_snow",{sets:3}),
+    cloneEx(findBW("bw_push"),"aux_push_bw",{sets:3})
+  );
 
+  // 每組為完整的計時段。左右側動作用相鄰的兩組輪替。
+  const moves = {
+    bird:["鳥狗式","Bird Dog","四足跪姿","對側手腳向遠處伸展","慢慢收回，左右交替","軀幹保持平穩","腰部下沉", "42,41 M55 47H119L147 43H185 M119 47L122 83H153 M55 47L50 83 M55 47H12"],
+    cat:["貓牛式","Cat–Cow","四足跪姿","吐氣慢慢拱背","吸氣回到平背，反覆進行","背部溫和活動","用力仰頭","48,47 M61 50Q93 12 134 46L133 83H168 M61 50L60 83 M61 50H134"],
+    knee:["仰躺交替抬膝","Supine March","仰躺屈膝，腳掌踩地","單膝抬至髖部上方","緩慢放下，左右交替","腹部輕微出力","腰部拱起","24,72 M37 80H97L130 43L153 81H166 M97 80V31H148"],
+    child:["嬰兒式伸展","Child’s Pose","雙膝跪地，臀部向腳跟靠近","雙手沿地面往前伸","維持自然呼吸","背部輕微拉伸","強迫臀部坐到底","77,66 M91 59L151 52L112 81H173 M91 59L55 80H14"],
+    hip:["跪姿髖屈肌伸展","Hip Flexor Stretch","單膝跪地，前腳踩穩","軀幹直立，髖部略向前移","每組換側，左右各兩組","後腿髖部前側拉伸","腰部過度後仰","98,15 M98 28V51L58 50V83H41 M98 51L127 83H173 M98 30L84 47H60"],
+    twist:["仰躺屈膝轉體","Supine Twist","仰躺，雙臂向兩側展開","雙膝併攏彎曲，緩慢倒向一側","每組換側，左右各兩組","腰側溫和伸展","肩膀離地","99,15 M99 28V60L146 60L112 84 M31 34H166"],
+    reach:["站姿側伸展","Side Reach","雙腳分開站穩","單手越過頭頂，身體向對側伸展","每組換側，左右各兩組","軀幹側面伸展","身體向前傾","83,22 M91 34L104 55L80 83 M104 55L129 83 M91 34L107 10H68 M91 34L69 56"],
+    heel:["仰躺腳跟滑行","Heel Slide","仰躺屈膝，腳掌著地","單側腳跟沿地板向前滑","收回再換腳，緩慢交替","腹部輕微出力","骨盆左右晃動","24,72 M37 80H97L130 43L153 81H166 M97 80H187"]
+  };
+  for(const [id,[zh,en,start,action,repeat,feel,mistakes,pose]] of Object.entries(moves)){
+    const [head,...lines]=pose.split(" M");
+    const [x,y]=head.split(",");
+    svgs[id]=`<svg viewBox="0 0 200 96" role="img" aria-label="${zh}"><path stroke="#bbb" d="M8 88H192"/><g fill="none" stroke="#293c43" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="${x}" cy="${y}" r="8" fill="#b7e8cb"/><path d="M${lines.join(' M')}"/></g></svg>`;
+    tutorialLibrary[id]={steps:[start,action,repeat,"時間到後緩慢回到起始姿勢"],feel,mistakes};
+  }
+  function mobility(key,name,ids){
+    const exercises=ids.map(id=>{
+      const [zh,en,...tips]=moves[id];
+      return {id:key+"_"+id,svg:id,zh,en,weight:0,weightMode:"徒手",sets:4,
+        min:15,max:90,target:60,isTime:true,rest:30,cues:tips.slice(0,3)};
+    });
+    baseWorkouts[key]=bodyweightWorkouts[key]={name,duration:"40–50 分",exercises};
+  }
+  mobility("W","核心穩定＋活動度",["cat","bird","knee","heel","hip","twist","child"]);
+  mobility("F","輕度核心＋伸展",["reach","heel","knee","cat","hip","twist","child"]);
+  mobility("S","全身活動度＋伸展",["reach","cat","bird","hip","child","heel","twist"]);
+  for(const set of [baseWorkouts,bodyweightWorkouts]){
+    for(const workout of Object.values(set)){
+      workout.exercises.forEach(ex=>knownExerciseIds.add(ex.id));
+    }
+  }
   // 教學按鈕沿用來源動作的原教學。
   const originalTutorialKeyFor = tutorialKeyFor;
   tutorialKeyFor = function(ex){
+    if(moves[ex?.svg]) return ex.svg;
     if(ex?.auxSourceId){
       return originalTutorialKeyFor({...ex,id:ex.auxSourceId});
     }
     return originalTutorialKeyFor(ex);
-  };
-
-  // 週五心肺：只有兩個使用者已會的低衝擊動作，完全不跳。
-  cardioPrograms.indoor = {
-    name:"原地快走＋抬膝",
-    subtitle:"低衝擊・不跳・約 20 分鐘",
-    emoji:"🚶",
-    exercises:[
-      {
-        id:"march",
-        zh:"原地快走",
-        cue:"腳步持續、手臂自然擺動；速度快一點，但不用跑。"
-      },
-      {
-        id:"march",
-        zh:"原地抬膝",
-        cue:"左右交替抬膝到舒服高度，身體保持直立，不需要跳。"
-      }
-    ]
-  };
-
-  // 每級總時間都約 20 分鐘，只逐步增加工作比例。
-  cardioLevels.splice(0, cardioLevels.length,
-    {work:40,rest:20,rounds:10,label:"Level 1"},
-    {work:45,rest:15,rounds:10,label:"Level 2"},
-    {work:50,rest:10,rounds:10,label:"Level 3"},
-    {work:55,rest:5,rounds:10,label:"Level 4"}
-  );
-  settings.cardioType = "indoor";
-  settings.cardioLevel = Math.max(0,Math.min(cardioLevels.length-1,Number(settings.cardioLevel)||0));
-  storage.set("strengthSettings",settings);
-
-  // 原版用固定 5 個動作估時間；現在改成依實際動作數。
-  cardioMinutes = function(levelIndex=settings.cardioLevel){
-    const l=cardioLevels[levelIndex]||cardioLevels[0];
-    const count=cardioPrograms.indoor.exercises.length;
-    return Math.round((l.work+l.rest)*count*l.rounds/60);
-  };
-
-  // 心肺首頁只留一個選項，不再顯示拳擊或戶外快走。
-  renderCardioHome = function(done=null){
-    if(done){
-      const next=nextStrengthAfter(new Date(),false);
-      $("#todayContent").innerHTML=`
-       <div class="card status-card">
-         <div class="status-main">
-           <div class="status-icon">✓</div>
-           <div class="status-copy">
-             <div class="kicker">CARDIO COMPLETE</div>
-             <h2>${done.workout}</h2>
-             <p>${done.durationMin||"—"} 分鐘｜體感：${feedbackText(done.feedback)}。今天完成就夠了，不需要再補重訓。</p>
-           </div>
-         </div>
-         ${nextWorkoutHTML(next)}
-       </div>`;
-      return;
-    }
-
-    settings.cardioType="indoor";
-    const level=cardioLevels[settings.cardioLevel]||cardioLevels[0];
-    $("#todayContent").innerHTML=`
-      <div class="card" style="padding:16px">
-        <div class="kicker">LOW IMPACT CARDIO</div>
-        <div class="workout-title" style="margin-top:3px">原地快走＋抬膝</div>
-        <div class="sub" style="margin-top:4px">只有這兩個動作，全程不跳。目標是微喘、身體暖起來，但仍能講完整句子。</div>
-
-        <div class="cardio-picker">
-          <div class="cardio-choice selected">
-            <div class="cardio-emoji">🚶</div>
-            <div>
-              <strong>約 ${cardioMinutes()} 分鐘</strong>
-              <small>${level.work} 秒動 / ${level.rest} 秒放慢・10 輪</small>
-            </div>
-          </div>
-        </div>
-
-        <div class="daily-context" style="margin-top:10px">
-          <div class="context-row"><strong>① 原地快走</strong><span>不跑、不跳</span></div>
-          <div class="context-row"><strong>② 原地抬膝</strong><span>舒服高度即可</span></div>
-        </div>
-
-        <button class="cardio-start" id="cardioStartBtn">開始 20 分鐘心肺</button>
-        <div class="small-note">不用追求痠或喘爆。做完選「太輕 / 剛好 / 太累」，App 只會微調工作與休息比例。</div>
-      </div>`;
-
-    $("#cardioStartBtn").onclick=()=>startCardio("indoor");
-  };
-
-  // 進行中訓練允許週二 U，保留 iPhone 鎖屏/滑掉後的恢復。
-  activeSessionIsToday = function(s){
-    return !!s &&
-      s.date===dateKey() &&
-      ALL_KEYS.has(s.workoutKey) &&
-      ["dumbbell","bodyweight"].includes(s.mode);
-  };
-
-  makeActiveSessionPayload = function(){
-    if(!currentWorkoutKey || !ALL_KEYS.has(currentWorkoutKey)) return null;
-    const todayPlan=getTodayPlan();
-    if(todayPlan.type==="rest" || todayPlan.type==="cardio") return null;
-    return {
-      version:4,
-      date:dateKey(),
-      workoutKey:currentWorkoutKey,
-      mode:settings.mode,
-      activeIndex,
-      sessionState,
-      restEndsAt:restEndsAt||null,
-      savedAt:new Date().toISOString()
-    };
   };
 
   function mainTypeFromEntry(entry){
@@ -210,16 +128,11 @@
     return settings.strengthAnchorType==="B"?"B":"A";
   }
 
-  // 最終週安排：
-  // 一主訓、二短版、三休、四主訓、五心肺、六主訓、日休。
-  weekly[0]={name:"星期一",type:"main",label:"Full Body A/B｜主訓練"};
-  weekly[1]={name:"星期二",type:"U",label:"手臂＋核心｜短版約 20 分"};
-  weekly[2]={name:"星期三",type:"rest",label:"完整休息"};
-  weekly[3]={name:"星期四",type:"main",label:"Full Body A/B｜主訓練"};
-  weekly[4]={name:"星期五",type:"cardio",label:"原地快走＋抬膝｜約 20 分"};
-  weekly[5]={name:"星期六",type:"main",label:"Full Body A/B｜主訓練"};
-  weekly[6]={name:"星期日",type:"rest",label:"完整休息"};
 
+  ["main","U","W","main","F","main","S"].forEach((type,i)=>{
+    weekly[i].type=type;
+    weekly[i].label=type==="main"?"Full Body A/B":baseWorkouts[type].name;
+  });
   planForDate = function(date){
     const p=weekly[localDay(date)];
     if(p.type==="main"){
@@ -229,130 +142,6 @@
     return {...p};
   };
   getTodayPlan = function(){ return planForDate(new Date()); };
-
-  // 休息日與心肺日不得恢復或儲存重訓暫存，避免前一天的 A/B 畫面覆蓋今天安排。
-  const activeSessionIsTodayBeforeRestGuard = activeSessionIsToday;
-  activeSessionIsToday = function(s){
-    const p=getTodayPlan();
-    if(p.type==="rest" || p.type==="cardio") return false;
-    return activeSessionIsTodayBeforeRestGuard(s);
-  };
-
-  function auxEntryOn(date){
-    const set=settings.mode==="bodyweight"?bodyweightWorkouts:baseWorkouts;
-    const name=set.U?.name;
-    return history.find(h=>sameLocalDay(h.date,date) && h.workout===name) || null;
-  }
-
-  // 「下一次重訓」會包含週二短版，但不把週五心肺算成重訓。
-  nextStrengthAfter = function(fromDate=new Date(),skipToday=false){
-    for(let i=skipToday?1:0;i<=14;i++){
-      const d=new Date(fromDate.getFullYear(),fromDate.getMonth(),fromDate.getDate()+i);
-      const p=planForDate(d);
-      if(["A","B","U"].includes(p.type)) return {date:d,plan:p};
-    }
-    return null;
-  };
-
-  function renderAuxComplete(entry){
-    const next=nextStrengthAfter(new Date(),true);
-    $("#todayTitle").textContent="今日已完成";
-    $("#todayPill").textContent="✓ DONE";
-    $("#todayContent").innerHTML=`
-      <div class="card status-card">
-        <div class="status-main">
-          <div class="status-icon">✓</div>
-          <div class="status-copy">
-            <div class="kicker">SHORT SESSION COMPLETE</div>
-            <h2>${entry.workout}</h2>
-            <p>${modeLabel(entry.mode)}｜短版完成就夠了，今天不用再補 Full Body。</p>
-          </div>
-        </div>
-        ${nextWorkoutHTML(next)}
-        <div class="status-actions">
-          <button class="primary" id="todaySummaryBtn">查看／複製摘要</button>
-          <button class="secondary" id="todayHistoryBtn">查看紀錄</button>
-        </div>
-      </div>`;
-    $("#todaySummaryBtn").onclick=()=>showSummary(makeSummary(entry),"今天訓練摘要");
-    $("#todayHistoryBtn").onclick=()=>activateTab("history");
-  }
-
-  const originalRenderToday=renderToday;
-  renderToday=function(){
-    const now=new Date();
-    const plan=getTodayPlan();
-
-    // 休息日／心肺日優先於任何重訓暫存；清除當日殘留暫存但不動歷史紀錄。
-    if(plan.type==="rest" || plan.type==="cardio"){
-      const stale=readActiveSession();
-      if(stale && stale.date===dateKey(now)){
-        localStorage.removeItem("strengthActiveSessionV1");
-      }
-      idbClearActiveSession();
-      activeIndex=0; sessionState={}; restEndsAt=null; currentWorkoutKey=null;
-      $("#modeSwitch").style.display="none";
-      return originalRenderToday();
-    }
-
-    const pending=readActiveSession();
-
-    // 若正在進行週二短版，優先恢復。
-    if(activeSessionIsToday(pending) && pending.workoutKey==="U"){
-      loadActiveSession(pending);
-      renderedDateKey=dateKey(now);
-      $("#modeSwitch").style.display="";
-      $("#todaySub").textContent=now.toLocaleDateString("zh-TW",{month:"long",day:"numeric",weekday:"long"});
-      document.querySelectorAll(".mode-btn").forEach(b=>b.classList.toggle("active",b.dataset.mode===settings.mode));
-      $("#todayTitle").textContent=currentWorkout().name;
-      $("#todayPill").textContent=currentWorkout().duration;
-      renderWorkout();
-      return;
-    }
-
-    // 非阻力訓練日不顯示「有啞鈴 / 徒手」切換。
-    $("#modeSwitch").style.display=(plan.type==="cardio" || plan.type==="rest")?"none":"";
-
-    if(plan.type==="U"){
-      currentWorkoutKey="U";
-      renderedDateKey=dateKey(now);
-      $("#todaySub").textContent=now.toLocaleDateString("zh-TW",{month:"long",day:"numeric",weekday:"long"});
-      document.querySelectorAll(".mode-btn").forEach(b=>b.classList.toggle("active",b.dataset.mode===settings.mode));
-
-      const done=auxEntryOn(now);
-      if(done){
-        renderAuxComplete(done);
-        return;
-      }
-
-      if(Object.keys(sessionState).length===0) restoreActiveSessionForCurrentWorkout();
-      $("#todayTitle").textContent=currentWorkout().name;
-      $("#todayPill").textContent=currentWorkout().duration;
-      renderWorkout();
-      return;
-    }
-
-    if(plan.type==="cardio"){
-      settings.cardioType="indoor";
-      originalRenderToday();
-      return;
-    }
-
-    originalRenderToday();
-  };
-
-  // 週二短版會記錄回饋，但不自動推高主課表/短版進度。
-  const originalFinishWorkout=finishWorkout;
-  finishWorkout=function(){
-    if(currentWorkoutKey!=="U"){
-      return originalFinishWorkout();
-    }
-    const before=JSON.parse(JSON.stringify(progress||{}));
-    originalFinishWorkout();
-    progress=before;
-    storage.set("strengthProgress",progress);
-  };
-
   renderPlan=function(){
     const now=new Date(), t=localDay(now);
     $("#planGrid").innerHTML=weekly.map((d,i)=>{
@@ -364,24 +153,18 @@
   };
 
   // UI 文案。
-  const brandVersion=document.querySelector(".brand span");
-  if(brandVersion) brandVersion.textContent=`PWA ${VERSION}`;
+
 
   const planHero=document.querySelector("#planSection .hero");
   if(planHero){
     const sub=planHero.querySelector(".sub");
     const pill=planHero.querySelector(".pill");
-    if(sub) sub.textContent="3 主重訓・1 短版輔助・1 低衝擊心肺・2 休息";
-    if(pill) pill.textContent="5 天活動";
+    if(sub) sub.textContent="3 天全身重訓・1 天手臂核心・3 天穩定與伸展";
+    if(pill) pill.textContent="每週 7 天";
   }
 
   const planNote=document.querySelector("#planSection .small-note");
   if(planNote){
-    planNote.textContent="主訓練控制在 30–45 分鐘；週二短版約 20 分鐘；週五只有原地快走＋抬膝約 20 分鐘，全程不跳。週三、週日完整休息。Full Body A/B 依實際完成順序輪替，漏練不會自動跳過。";
+    planNote.textContent="每天目標 40–50 分鐘，含暖身與收操。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
   }
-
-  renderToday();
-  if($("#planSection")?.classList.contains("active")) renderPlan();
-
-  console.info("[Strength] front plank replacement + weekly schedule v1.7.5 active");
 })();

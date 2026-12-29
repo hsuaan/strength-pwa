@@ -1,6 +1,10 @@
 # Strength PWA
 
-這是一個可安裝到手機主畫面的靜態 PWA。訓練紀錄、個人進度與教練調整都只存在瀏覽器 localStorage，
+v1.8.0 每週一、四、六依完成紀錄交替 Full Body A/B，週二手臂核心，週三核心穩定，週五輕度核心伸展，週日全身活動度。跑步自行安排。
+
+測試可在專案根目錄執行 `npm install --no-save --package-lock=false jsdom@26` 和 `node test.cjs`。
+
+訓練資料保留於瀏覽器，登入後可同步至 Supabase，
 不會寫進 GitHub repository。
 
 ## 部署到 GitHub Pages
