@@ -1,6 +1,6 @@
 (() => {
-  if (window.__strengthFinalScheduleV180) return;
-  window.__strengthFinalScheduleV180 = true;
+  if (window.__strengthFinalScheduleV190) return;
+  window.__strengthFinalScheduleV190 = true;
 
 
   const cloneEx = (src, id, extra={}) => ({
@@ -60,20 +60,51 @@
 
   // 每組為完整的計時段。左右側動作用相鄰的兩組輪替。
   const moves = {
+    march:["原地踏步","March","站直放鬆肩膀","雙腳輪流抬起","配合手臂自然擺動","全身逐漸暖和","用力跺腳","100,13 M100 25V52L66 49V74 M100 52L110 85 M100 30L125 49L139 34 M100 30L75 44"],
+    roll:["肩膀繞環","Shoulder Rolls","雙臂自然下垂","肩膀向上、向後、向下繞圈","前後方向各半","肩帶活動","頭部跟著轉","95,14 M95 26V60L77 85 M95 60L113 85 M71 31H119 M71 31V60 M119 31V60 M133 44A16 16 0 1 0 133 19L144 20 M133 19L135 10"],
+    squat:["徒手深蹲","Air Squat","雙腳約肩寬","屈髖屈膝坐下","踩穩地板站起","腿部出力","膝蓋內夾","112,15 M106 26L78 54L124 54L118 83H139 M104 30H160 M78 54L103 63L94 83H109"],
+    swing:["手臂前後擺動","Arm Swings","雙腳踩穩","雙臂放鬆前後擺","讓幅度漸漸增加","肩部暖和","聳肩借力","100,14 M100 25V55L84 84 M100 55L115 84 M100 31L54 50 M100 31L146 19 M63 60Q111 83 148 32"],
+    circles:["髖關節繞環","Hip Circles","雙手扶髖","骨盆緩慢畫圈","兩個方向各半","髖部放鬆","快速甩腰","100,13 M100 25V55L73 84 M100 55L127 84 M100 29L75 38L94 51 M100 29L125 38L106 51 M63 53C47 73 160 73 137 53L148 55"],
+    chest:["靠牆胸肌伸展","Wall Chest Stretch","側身靠牆，前臂貼牆","胸口慢慢轉離牆面","換側重複","胸前拉伸","肩膀前頂","103,16 M103 28V56L85 84 M103 56L124 84 M103 32H62V11 M103 32L126 55 M55 6V88"],
+    cross:["肩膀橫拉伸展","Cross-body Stretch","單臂橫過胸前","另一手托住上臂","換側重複","肩膀後側拉伸","直接拉手肘","100,14 M100 26V60L83 85 M100 60L117 85 M78 31H122L61 41 M78 31L95 53L104 28"],
+    quad:["站姿大腿前側伸展","Standing Quad Stretch","扶牆站穩","屈膝向後握住腳踝","膝蓋靠攏，換側重複","大腿前側拉伸","向後拱腰","103,14 M103 26V51L97 84H81 M103 51L108 81L137 55 M103 32L137 55 M103 32H59 M55 7V86"],
+    calfWall:["扶牆小腿伸展","Calf Stretch","雙手扶牆，前後站立","前膝微彎，後腳跟貼地","換腳重複","後腿小腿拉伸","腳跟浮起","77,15 M84 26L110 54L155 84H134 M110 54L70 56V84H53 M86 30L43 27 M40 8V86"],
+    breath:["腹式呼吸","Belly Breathing","仰躺屈膝，一手放腹部","吸氣讓腹部微微隆起","放慢吐氣並重複","腹部自然起伏","刻意憋氣","29,73 M42 80Q74 68 107 80L140 43L164 83H181 M48 78L67 60L85 69 M89 53V24L80 34 M89 24L98 34"],
+    elbow:["手肘屈伸","Elbow Flexion","雙臂放在身側","固定上臂並彎曲手肘","伸直再重複","肘部靈活","前後甩動","100,14 M100 25V58L83 84 M100 58L117 84 M78 31H122 M78 31V55L57 32 M122 31V55L143 32"],
+    wrist:["手腕繞環","Wrist Circles","手臂向前平舉","手腕緩慢畫圈","正反各半","手腕放鬆","拳頭握太緊","77,14 M77 25V55L60 84 M77 55L94 84 M77 32H132L147 23 M145 44A16 16 0 1 0 132 17L142 16"],
+    angel:["靠牆天使","Wall Angels","背靠牆，屈肘呈 W","雙臂沿牆慢慢上滑","回到起點再重複","肩胛平穩移動","腰部離牆拱起","100,16 M100 28V57L83 84 M100 57L117 84 M100 32L68 39V12 M100 32L132 39V12 M55 42V13L49 20 M145 42V13L151 20"],
+    ytw:["俯臥 Y-T-W","Prone Y-T-W","俯臥，額頭朝下","依序做 Y、T、W 三個姿勢","每個姿勢各做指定次數","肩胛骨向內收","抬頭聳肩","100,15 M100 27V66L91 85 M100 66L109 85 M62 7L100 36L138 7 M53 36H147 M100 36L73 54L51 26 M100 36L127 54L149 26"],
+    seated:["坐姿胸椎旋轉","Seated Rotation","坐穩，雙手抱胸","骨盆不動，胸口轉向一側","回正再換側","上背旋轉","腰部用力扭動","98,15 M98 27V57L136 58V84 M72 32L119 42L82 30 M68 61H110 M73 61V84 M54 43Q97 66 143 35L131 36"],
+    biceps:["二頭肌伸展","Biceps Stretch","手臂伸直放在身後","掌心向外，肩膀下沉","換手重複","上臂前側拉伸","手肘過度鎖死","93,14 M93 26V55L78 85 M93 55L108 85 M93 30L145 56L153 48 M93 30L70 58"],
+    tri:["三頭肌伸展","Triceps Stretch","單手舉高屈肘放到背後","另一手輕扶手肘","保持肋骨穩定，換側重複","上臂後側拉伸","用力拉扯","99,27 M99 39V65L82 85 M99 65L116 85 M78 43H120L117 7L95 42 M78 43L72 10L115 7"],
+    rotate:["站姿軀幹旋轉","Standing Rotation","雙腳站穩","雙手平舉，胸口輕轉","左右交替","胸背活動","快速甩動","100,14 M100 26V55L75 84 M100 55L125 84 M51 44L149 23 M55 49Q95 73 145 42L135 43"],
+    tilt:["仰躺骨盆前後傾","Pelvic Tilt","仰躺屈膝踩地","吐氣讓腰背輕貼地面","吸氣回到自然位置","下腹控制骨盆","把臀部抬離地面","28,73 M41 80H72Q90 66 109 80L139 42L163 82H178 M89 31V59L79 50 M89 59L99 50"],
+    thread:["四足跪姿胸椎旋轉","Quadruped Rotation","四足跪姿，一手放耳側","手肘朝天花板轉開","回正，做完換側","上背旋轉","骨盆跟著翻開","58,33 M70 40L135 46V83H168 M70 40L62 83 M70 40L91 9L63 24"],
+    sideChild:["嬰兒式左右側伸展","Side Child’s Pose","跪坐後雙手向前延伸","雙手一起移到一側","回正再換側","軀幹側面拉伸","身體硬壓向地板","82,57 M94 53L150 54L112 82H174 M94 53L57 79H17 M94 53L60 34H20"],
+    hug:["仰躺單膝抱胸","Knee to Chest","仰躺，一腿伸直","雙手抱另一側膝蓋靠近胸口","換腿重複","下背放鬆","抬頭拉頸","28,73 M41 80H180 M105 80L72 36L129 26 M45 80L51 44L78 35"],
+    step:["交替後跨步","Step Back","雙腳與髖同寬","一腳向後輕點地面","收腳換邊","腿部暖和","跨步過遠","86,14 M86 26V53L74 84H58 M86 53L148 84H162 M86 31L59 48 M86 31L114 51"],
+    ankle:["腳踝繞環","Ankle Circles","扶牆站穩","一腳離地，用腳尖畫圈","換腳重複","腳踝活動","整條腿甩動","85,14 M85 25V54L78 84H65 M85 54L122 49L140 66H155 M85 30H46 M43 8V86 M138 80A16 16 0 1 0 135 51L146 48"],
+    leg:["扶牆前後擺腿","Leg Swings","扶牆站穩","單腿緩慢前後擺動","換腿重複","髖部活動","靠甩腰增加幅度","100,14 M100 26V54L96 84 M100 54L154 69 M100 31H57 M54 7V86 M64 68Q101 97 154 76"],
+    ham:["坐姿大腿後側伸展","Hamstring Stretch","坐姿伸直一腿","背部延伸，從髖部略前傾","換腿重複","大腿後側拉伸","彎腰硬拉腳尖","114,27 M104 36L68 81H168V64 M104 39L143 67 M68 81L91 55L111 80"],
+    fly:["蝴蝶式伸展","Butterfly Stretch","坐姿腳掌相對","膝蓋自然向兩旁放鬆","坐直並保持呼吸","大腿內側拉伸","用手壓膝蓋","100,14 M100 26V64L49 56L100 84L151 56L100 64 M100 30L81 58L98 80 M100 30L119 58L102 80"],
+    wall:["膝蓋靠牆腳踝活動","Knee to Wall","面向牆，前腳踩穩","前膝向腳尖方向靠近牆壁","腳跟貼地，完成換腳","腳踝前後活動","腳跟抬起","70,15 M78 25L106 52L52 56L75 84H50 M106 52L151 84 M82 30H46 M43 7V86"],
+    neck:["頸部側伸展","Neck Stretch","雙肩自然下沉","耳朵輕靠向同側肩膀","回正後換側","頸側輕微拉伸","用手強壓頭部","82,16 M91 24L100 34V61L82 85 M100 61L118 85 M72 34H128 M72 34V65 M128 34V65"],
+    book:["側躺開書式","Open Book","側躺屈膝，雙手向前伸","上方手臂往另一側展開","雙膝保持相疊，換側重複","胸前及上背打開","膝蓋跟著轉動","100,14 M100 26V61L146 60L114 84 M32 32H168 M48 23Q100 -9 152 23L142 22"],
+    relax:["仰躺自然放鬆","Supine Rest","平躺在墊上","手臂自然放在兩側","放鬆肩膀與下顎","身體自然下沉","刻意用力","27,72 M40 79H171L182 68 M45 78L97 68"],
     bird:["鳥狗式","Bird Dog","四足跪姿","對側手腳向遠處伸展","慢慢收回，左右交替","軀幹保持平穩","腰部下沉", "42,41 M55 47H119L147 43H185 M119 47L122 83H153 M55 47L50 83 M55 47H12"],
     cat:["貓牛式","Cat–Cow","四足跪姿","吐氣慢慢拱背","吸氣回到平背，反覆進行","背部溫和活動","用力仰頭","48,47 M61 50Q93 12 134 46L133 83H168 M61 50L60 83 M61 50H134"],
     knee:["仰躺交替抬膝","Supine March","仰躺屈膝，腳掌踩地","單膝抬至髖部上方","緩慢放下，左右交替","腹部輕微出力","腰部拱起","24,72 M37 80H97L130 43L153 81H166 M97 80V31H148"],
     child:["嬰兒式伸展","Child’s Pose","雙膝跪地，臀部向腳跟靠近","雙手沿地面往前伸","維持自然呼吸","背部輕微拉伸","強迫臀部坐到底","77,66 M91 59L151 52L112 81H173 M91 59L55 80H14"],
-    hip:["跪姿髖屈肌伸展","Hip Flexor Stretch","單膝跪地，前腳踩穩","軀幹直立，髖部略向前移","每組換側，左右各兩組","後腿髖部前側拉伸","腰部過度後仰","98,15 M98 28V51L58 50V83H41 M98 51L127 83H173 M98 30L84 47H60"],
-    twist:["仰躺屈膝轉體","Supine Twist","仰躺，雙臂向兩側展開","雙膝併攏彎曲，緩慢倒向一側","每組換側，左右各兩組","腰側溫和伸展","肩膀離地","99,15 M99 28V60L146 60L112 84 M31 34H166"],
-    reach:["站姿側伸展","Side Reach","雙腳分開站穩","單手越過頭頂，身體向對側伸展","每組換側，左右各兩組","軀幹側面伸展","身體向前傾","83,22 M91 34L104 55L80 83 M104 55L129 83 M91 34L107 10H68 M91 34L69 56"],
+    hip:["跪姿髖屈肌伸展","Hip Flexor Stretch","單膝跪地，前腳踩穩","軀幹直立，髖部略向前移","每組左右兩側都要做","後腿髖部前側拉伸","腰部過度後仰","98,15 M98 28V51L58 50V83H41 M98 51L127 83H173 M98 30L84 47H60"],
+    twist:["仰躺屈膝轉體","Supine Twist","仰躺，雙臂向兩側展開","雙膝併攏彎曲，緩慢倒向一側","每組左右兩側都要做","腰側溫和伸展","肩膀離地","99,15 M99 28V60L146 60L112 84 M31 34H166"],
+    reach:["站姿側伸展","Side Reach","雙腳分開站穩","單手越過頭頂，身體向對側伸展","每組左右兩側都要做","軀幹側面伸展","身體向前傾","83,22 M91 34L104 55L80 83 M104 55L129 83 M91 34L107 10H68 M91 34L69 56"],
     heel:["仰躺腳跟滑行","Heel Slide","仰躺屈膝，腳掌著地","單側腳跟沿地板向前滑","收回再換腳，緩慢交替","腹部輕微出力","骨盆左右晃動","24,72 M37 80H97L130 43L153 81H166 M97 80H187"]
   };
   for(const [id,[zh,en,start,action,repeat,feel,mistakes,pose]] of Object.entries(moves)){
     const [head,...lines]=pose.split(" M");
     const [x,y]=head.split(",");
     svgs[id]=`<svg viewBox="0 0 200 96" role="img" aria-label="${zh}"><path stroke="#bbb" d="M8 88H192"/><g fill="none" stroke="#293c43" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><circle cx="${x}" cy="${y}" r="8" fill="#b7e8cb"/><path d="M${lines.join(' M')}"/></g></svg>`;
-    tutorialLibrary[id]={steps:[start,action,repeat,"時間到後緩慢回到起始姿勢"],feel,mistakes};
+    tutorialLibrary[id]={steps:[start,action,repeat,"完成後緩慢回到起始姿勢"],feel,mistakes};
   }
   function mobility(key,name,ids){
     const exercises=ids.map(id=>{
@@ -147,10 +178,120 @@
     $("#planGrid").innerHTML=weekly.map((d,i)=>{
       let label=d.label;
       if(d.type==="main") label="Full Body A/B｜依實際完成順序";
-      const right=i===t?"今天":"";
+      const right=(i===t?"今天 · ":"")+minutes[d.type==="main"?"A":d.type].reduce((a,b)=>a+b)+" 分";
+      if(d.type==="U" && i===t && variantFor("U")==="recovery") label="核心＋肩胛控制｜手臂恢復";
       return `<div class="day ${i===t?'today':''}"><div><strong>${d.name}</strong><br><span>${label}</span></div><div>${right}</div></div>`;
     }).join("");
   };
+
+  // [動作, 組數, 每組目標, 休息秒數, 單位]。左右各做完整目標才算一組。
+  const stages=["暖身","正式訓練","收操"];
+  const warmA=[["march",1,120],["roll",1,60],["squat",1,12,0,"下"],["swing",1,60],["circles",1,60]];
+  const warmF=[["march",1,300],["circles",1,60],["ankle",1,30,0,"每側秒"],["leg",1,30,0,"每側秒"]];
+  const stretch=id=>[id,1,30,0,"每側秒"];
+  const breathe=["breath",1,60], longBreath=["breath",1,180], child=["child",2,30];
+  const warm={
+    A:warmA,
+    B:[warmA[0],warmA[1],warmA[3],warmA[2],["step",1,6,0,"每側下"]],
+    U:[warmA[0],warmA[1],["elbow",1,60],["wrist",1,60]],
+    W:[["march",1,180],warmA[1],warmA[4],["rotate",1,60]],
+    F:warmF,S:[warmF[0],warmA[1],warmA[3],warmA[4]]
+  };
+  const cool={
+    A:[...["chest","cross","quad","calfWall"].map(stretch),breathe],
+    B:[...["biceps","tri","chest","quad"].map(stretch),breathe],
+    U:[...["biceps","tri","chest","cross"].map(stretch),child,breathe],
+    W:[["hug",2,30,0,"每側秒"],child,longBreath],
+    F:[["twist",2,30,0,"每側秒"],child,longBreath],
+    S:[stretch("hug"),["relax",1,120],longBreath]
+  };
+  const sessions={
+    W:[["cat",2,10,30,"下"],["bird",3,8,60,"每側下"],["heel",3,10,45,"每側下"],
+      ["tilt",2,12,45,"下"],["thread",2,8,45,"每側下"],["twist",2,8,30,"每側下"],
+      ["hip",2,30,30,"每側秒"],["sideChild",2,30,30,"每側秒"]],
+    F:[["heel",2,10,45,"每側下"],["knee",2,8,45,"每側下"],["cat",2,10,30,"下"],
+      ...["quad","ham","hip","calfWall"].map(id=>[id,2,30,30,"每側秒"]),
+      ["fly",2,30,30],["wall",2,10,30,"每側下"]],
+    S:[["neck",2,20,20,"每側秒"],...["cross","chest","reach"].map(id=>[id,2,30,20,"每側秒"]),
+      ["cat",2,10,30,"下"],["book",2,8,30,"每側下"],
+      ...["twist","ham","calfWall"].map(id=>[id,2,30,30,"每側秒"]),["child",2,30,30]],
+    U:[["angel",2,10,45,"下"],["ytw",2,6,60,"每姿勢下"]],
+    core:[["knee",2,10,45,"每側下"],["seated",2,8,30,"每側下"]]
+  };
+  function block(key,stage,rows){
+    return rows.map(([id,sets,target,rest=0,unit="秒"])=>{
+      const [zh,en,...tips]=moves[id];
+      return {id:"v19_"+key+stage+"_"+id,svg:id,zh,en,sets,target,rest,
+        stage:stages[stage],weight:0,weightMode:"徒手",cues:tips.slice(0,3),
+        isTime:unit.endsWith("秒"),prefix:unit.slice(0,-1),fixed:true};
+    });
+  }
+  function resistance(ex,sets,target,rest,prefix="",extra={}){
+    return {...ex,stage:stages[1],sets,target,rest,prefix,...extra};
+  }
+  function tuesday(set,recovery){
+    const [curl,tri,dead,plank]=set.U.exercises;
+    let arms;
+    if(recovery) arms=block("U",1,[["march",1,240],["roll",1,60],["swing",1,60]]);
+    else if(set===baseWorkouts) arms=[curl,tri].map(e=>resistance(e,2,10,75,"",{weight:2.5}));
+    else arms=[resistance(curl,2,5,60)];
+    return [...arms,...block("U",1,sessions.U),resistance(dead,3,8,60,"每側"),
+      resistance(plank,3,25,60),...block("U",1,sessions.core)];
+  }
+  const doses={
+    A:[[12,90],[10,90,"每側"],[10,90],[8,75],[18,60],[8,60,"每側"]],
+    B:[[10,90,"每側"],[10,75],[10,75],[8,90,"每側"],[6,90],[25,60]]
+  };
+  const minutes={A:[6,35,5],B:[6,35,5],U:[5,32,6],W:[6,30,6],F:[8,28,6],S:[8,29,6]};
+  function build(set,key,variant){
+    const source=set[key];
+    if(variant==="legacy") return source;
+    const intro=variant==="intro";
+    let main;
+    if(key==="U") main=tuesday(set,variant==="recovery");
+    else if(sessions[key]) main=block(key,1,sessions[key]);
+    else main=source.exercises.map((ex,i)=>{
+      const secondary=key==="A"?i>=3:[1,2,5].includes(i);
+      const dose=set===baseWorkouts?doses[key][i]:[ex.target,ex.rest,["bw_deadbug","bw_lunge"].includes(ex.id)?"每側":""];
+      return resistance(ex,intro&&secondary?2:3,...dose);
+    });
+    if(intro) main.push(...block(key,1,[["march",1,240]]));
+    const times=minutes[key];
+    return {name:source.name,duration:"約 "+times.reduce((a,b)=>a+b)+" 分",times,
+      exercises:[...block(key,0,warm[key]),...main,...block(key,2,cool[key])]};
+  }
+  function completedCount(){
+    return history.filter(h=>h.program==="1.9" && mainTypeFromEntry(h)).length;
+  }
+  function variantFor(key){
+    if(key==="U"){
+      const yesterday=new Date();
+      yesterday.setDate(yesterday.getDate()-1);
+      if(history.some(h=>sameLocalDay(h.date,yesterday)&&mainTypeFromEntry(h)==="B")) return "recovery";
+    }
+    if(["A","B"].includes(key)&&completedCount()<3) return "intro";
+    return "standard";
+  }
+  // 使用暫存的動作 ID 固定當次課表，避免同步或重新開啟時切換版本。
+  const plans=new Map();
+  currentWorkout=function(){
+    const key=currentWorkoutKey;
+    const set=settings.mode==="bodyweight"?bodyweightWorkouts:baseWorkouts;
+    let variant=variantFor(key);
+    if(Object.keys(sessionState).length){
+      if(sessionState["v19_"+key+"0_march"]){
+        variant=sessionState["v19_"+key+"1_march"]?(key==="U"?"recovery":"intro"):"standard";
+      }else if(set[key].exercises.some(ex=>sessionState[ex.id])) variant="legacy";
+    }
+    const id=settings.mode+key+variant;
+    if(!plans.has(id)) plans.set(id,{...build(set,key,variant),variant});
+    return plans.get(id);
+  };
+  for(const set of [baseWorkouts,bodyweightWorkouts]){
+    for(const key of Object.keys(warm)){
+      build(set,key,"standard").exercises.filter(ex=>!ex.fixed).forEach(ex=>knownExerciseIds.add(ex.id));
+    }
+  }
 
   // UI 文案。
 
@@ -165,6 +306,6 @@
 
   const planNote=document.querySelector("#planSection .small-note");
   if(planNote){
-    planNote.textContent="每天目標 40–50 分鐘，含暖身與收操。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
+    planNote.textContent="每天 40–50 分鐘，含暖身與收操。前 3 次主訓練採適應版，輔助動作 2 組並加入 4 分鐘踏步。週一完成 B，週二改做 6 分鐘恢復活動取代手臂負重。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
   }
 })();

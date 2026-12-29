@@ -216,12 +216,21 @@ button:focus-visible{outline:3px solid rgba(17,17,17,.18);outline-offset:2px}
  .topbar{min-height:54px;height:calc(54px + env(safe-area-inset-top))}
  .hero{margin-top:2px}
 }
+.total-time{display:block;margin:0 auto 8px;border:0;background:transparent;font-weight:800;padding:6px 16px;color:#173f38}
+.phase-strip{display:flex;gap:4px;margin:0 14px 10px}
+.phase-strip span{flex:1;text-align:center;padding:8px 1px;border-radius:12px;font-size:12px;font-weight:800;background:var(--soft)}
+.phase-strip .selected{background:#173f38;color:white}
+.clock-row{display:flex;gap:8px;margin-top:10px}
+.clock-row button{margin:0}
+.clock-row #resetClock{min-width:64px;border-radius:14px;background:var(--soft);border:0;font-weight:bold}
+.metric .value{font-size:clamp(13px,3.6vw,17px);white-space:normal}
+.repbox{font-size:14px;text-align:center}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.8.0</span></div>
+    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.9.0</span></div>
     <div class="top-actions">
       <button class="iconbtn cloud-mini" id="cloudBtn" aria-label="雲端同步"><span id="cloudDot" class="cloud-dot"></span><span>雲端</span></button>
       <button class="iconbtn install-mini" id="installBtn" aria-label="安裝 App"><span aria-hidden="true">＋</span><span>安裝</span></button>
@@ -638,7 +647,7 @@ async function idbClearActiveSession(){
 function makeActiveSessionPayload(){
  if(!currentWorkoutKey || currentWorkoutKey!==getTodayPlan().type) return null;
  return {
-   version:4,
+   version:5,
    date:dateKey(),
    workoutKey:currentWorkoutKey,
    mode:settings.mode,
@@ -670,6 +679,9 @@ function loadActiveSession(s){
  }
  activeIndex=Math.max(0,Number(s.activeIndex)||0);
  sessionState=s.sessionState&&typeof s.sessionState==="object"?s.sessionState:{};
+ if((s.version||0)<5 && !Object.values(sessionState).some(x=>x.done?.some(Boolean)||x.feedback)){
+   sessionState={};activeIndex=0;
+ }
  restEndsAt=Number(s.restEndsAt)||null;
  localStorage.setItem(ACTIVE_SESSION_KEY,JSON.stringify(s));
  return true;
@@ -782,8 +794,9 @@ function nextWorkoutHTML(next){
 }
 function keyFor(ex){ return ex.id; }
 function applyProgress(ex){
+ if(ex.fixed) return ex;
  const p=progress[keyFor(ex)]||{};
- const out={...ex,weight:p.weight??ex.weight,target:p.target??ex.target,sets:p.sets??ex.sets};
+ const out={...ex,weight:p.weight??ex.weight,target:p.target??ex.target,sets:ex.stage&&!p.coachSets?ex.sets:(p.sets??ex.sets)};
  if(ex.levels){
    const idx=Math.max(0,Math.min(ex.levels.length-1,p.levelIndex??ex.startLevel??0));
    out.levelIndex=idx; out.levelLabel=ex.levels[idx];
@@ -975,10 +988,9 @@ function weightText(ex){
  if(ex.weight===0) return ex.weightMode;
  return `${ex.weightMode} ${ex.weight} kg`;
 }
-function repsText(ex){ return ex.isTime?`${ex.target} 秒`:`${ex.target} 下`; }
+function repsText(ex){return (ex.prefix||"")+ex.target+(ex.isTime?" 秒":" 下")}
 
 function renderToday(){
- clearInterval(workTimer); workTimer=null;
  clearInterval(workTimer); workTimer=null;
  const now=new Date();
  const pending=readActiveSession();
@@ -1231,12 +1243,92 @@ function initSession(){
  saveActiveSession();
 }
 let workTimer=null;
+function sessionClockState(){
+ return sessionState[currentWorkout().exercises[0].id];
+}
+function sessionSeconds(first){
+ return Math.floor(((first.totalMs||0)+(first.totalStart==null?0:Math.max(0,Date.now()-first.totalStart)))/1000);
+}
+function beginTotal(){
+ const first=sessionClockState();
+ if(first.totalStart==null) first.totalStart=Date.now();
+ showTotal();
+}
+function showTotal(){
+ if(!$("#totalTime")) return;
+ const first=sessionClockState();
+ if(!first) return;
+ const seconds=sessionSeconds(first);
+ $("#totalTime").textContent="全程 "+formatClock(seconds)+" · "+(first.totalStart!=null?"暫停":seconds?"繼續":"開始");
+ const hint=$("#finishHint");
+ if(hint) hint.textContent=seconds>=3000?"已達 50 分鐘，可依體感縮短收操。":seconds<2400?"若想補足 40 分鐘，可在收操後輕鬆走動。":"已達 40 分鐘目標";
+}
+setInterval(showTotal,1000);
+function attachClock(ex,state){
+ $("#totalTime").onclick=()=>{
+   const first=sessionClockState();
+   if(first.totalStart==null) beginTotal();
+   else{
+     first.totalMs=(first.totalMs||0)+Math.max(0,Date.now()-first.totalStart);
+     first.totalStart=null;
+     if(state.startedAt!=null) $("#workClock").click();
+   }
+   showTotal();saveActiveSession();
+ };
+ showTotal();
+ const button=$("#workClock"), reset=$("#resetClock");
+ const two=ex.prefix==="每側";
+ const duration=ex.isTime?ex.target*(two?2:1):0;
+ const elapsed=()=> (state.elapsedMs||0)+(state.startedAt!=null?Math.max(0,Date.now()-state.startedAt):0);
+ function paint(){
+   const sec=Math.floor(elapsed()/1000);
+   const running=state.startedAt!=null;
+   const side=two&&duration?(sec>=ex.target?"第 2 側":"第 1 側"):"";
+   if(duration && sec>=duration){
+     clearInterval(workTimer);workTimer=null;
+     if(running){
+       state.startedAt=null;state.elapsedMs=duration*1000;
+       beep(880,.3);saveActiveSession();
+     }
+     button.textContent="時間到 · 再計時";
+     return;
+   }
+   if(side==="第 2 側"&&!state.changed){
+     state.changed=true;beep(700,.25);saveActiveSession();
+   }
+   const display=duration?(two?ex.target-sec%ex.target:duration-sec):sec;
+   button.textContent=[side,formatClock(display),running?"暫停":elapsed()?"繼續":duration?"開始倒數":"開始碼表"].filter(Boolean).join(" · ");
+ }
+ function clear(){
+   clearInterval(workTimer);workTimer=null;
+   state.startedAt=null;state.elapsedMs=0;state.changed=false;
+ }
+ reset.onclick=()=>{clear();saveActiveSession();paint()};
+ button.onclick=()=>{
+   if(state.startedAt!=null){
+     state.elapsedMs=elapsed();state.startedAt=null;
+     clearInterval(workTimer);workTimer=null;
+   }else{
+     if(duration&&elapsed()>=duration*1000) clear();
+     stopRest();
+     beginTotal();state.startedAt=Date.now();
+     workTimer=setInterval(paint,200);
+   }
+   saveActiveSession();paint();
+ };
+ if(state.startedAt!=null) workTimer=setInterval(paint,200);
+ paint();
+}
+
 function renderWorkout(){
  clearInterval(workTimer);
  workTimer=null;
  initSession();
  const ex=prescribedExerciseAt(activeIndex);
  const state=sessionState[ex.id]||{done:Array(ex.sets).fill(false),feedback:null};
+ const workout=currentWorkout();
+ const phase=workout.exercises.filter(e=>e.stage===ex.stage);
+ const note={intro:"適應期 · 輔助動作減量",recovery:"昨天完成 B · 手臂恢復",legacy:"接續舊版進度"}[workout.variant]||"進度自動保存";
  const doneCount=state.done.filter(Boolean).length;
  const allDone=doneCount===ex.sets;
  const progressPct=((activeIndex + doneCount/ex.sets)/currentWorkout().exercises.length)*100;
@@ -1250,9 +1342,13 @@ function renderWorkout(){
  $("#todayContent").innerHTML=`
  <div class="card">
    <div class="workout-head">
-     <div><div class="kicker">TODAY'S WORKOUT</div><div class="workout-title">${currentWorkout().name}</div><div class="autosave-note">訓練進度自動保存</div></div>
-     <div class="progress-text">${activeIndex+1} / ${currentWorkout().exercises.length}</div>
+     <div><div class="kicker">${ex.stage||"正式訓練"} · ${phase.findIndex(e=>e.id===ex.id)+1} / ${phase.length}</div>
+       <div class="workout-title">${workout.name}</div><div class="autosave-note">${note}</div></div>
+     <div class="progress-text">${activeIndex+1} / ${workout.exercises.length}</div>
    </div>
+   ${workout.times?`<div class="phase-strip">${["暖身","正式訓練","收操"].map((label,i)=>`<span class="${label===ex.stage?"selected":""}">${label} ${workout.times[i]}′</span>`).join("")}</div>`:""}
+   <button id="totalTime" class="total-time"></button>
+   ${ex.stage==="收操"?'<div id="finishHint" class="small-note" style="text-align:center"></div>':""}
    <div class="progress-track"><div class="progress-bar" style="width:${progressPct}%"></div></div>
    <div class="exercise">
      <div class="illustration"><div class="badge">動作示意</div>${svgs[ex.svg||ex.id]}</div>
@@ -1267,10 +1363,10 @@ function renderWorkout(){
      </div>
      ${weightGroupNote(ex)}
      <div class="cues">${ex.cues.map(c=>`<div class="cue">${c}</div>`).join("")}</div>
-     ${ex.isTime?'<button class="cardio-start" id="workClock">開始動作計時</button>':""}
+     <div class="clock-row"><button class="cardio-start" id="workClock"></button><button id="resetClock">重設</button></div>
      <div class="sets">${setRows}</div>
      <div class="restbox" id="restbox"><div><div class="kicker" style="color:#aaa">REST</div><div class="resttime" id="resttime">${ex.rest}</div></div><div class="rest-actions"><button id="minusRest">-15s</button><button id="skipRest">跳過</button></div></div>
-     <div class="feedback ${allDone?'show':''}" id="feedback">
+     <div class="feedback ${allDone&&!ex.fixed?'show':''}" id="feedback">
        <div class="feedback-title">這個重量 / 難度怎麼樣？</div>
        <div class="feedback-grid">
          <button data-feedback="light" class="${state.feedback==='light'?'selected':''}">😴 太輕</button>
@@ -1284,31 +1380,10 @@ function renderWorkout(){
      </div>
    </div>
  </div>`;
- const clock=$("#workClock");
- if(clock) clock.onclick=()=>{
-   if(workTimer){
-     clearInterval(workTimer);
-     workTimer=null;
-     clock.textContent="重新計時";
-     return;
-   }
-   stopRest();
-   const end=Date.now()+ex.target*1000;
-   clock.textContent=ex.target+" 秒 · 停止";
-   workTimer=setInterval(()=>{
-     const left=Math.ceil((end-Date.now())/1000);
-     if(left>0) clock.textContent=left+" 秒 · 停止";
-     else{
-       clearInterval(workTimer);
-       workTimer=null;
-       clock.textContent="時間到 · 再計時";
-       beep(880,.3);
-     }
-   },200);
- };
+ attachClock(ex,state);
  document.querySelectorAll(".donebtn").forEach(b=>b.onclick=()=>toggleSet(ex,+b.dataset.set));
  $("#detailBtn").onclick=()=>openTutorial(ex);
- $("#prevBtn").onclick=()=>{ if(activeIndex>0){activeIndex--;stopRest();saveActiveSession();renderWorkout()} };
+ $("#prevBtn").onclick=()=>{ if(activeIndex>0){if(state.startedAt!=null) $("#workClock").click();activeIndex--;stopRest();saveActiveSession();renderWorkout()} };
  $("#nextBtn").onclick=()=>nextExercise(ex);
  document.querySelectorAll("[data-feedback]").forEach(b=>b.onclick=()=>setFeedback(ex,b.dataset.feedback));
  if(restEndsAt&&restEndsAt>Date.now()) resumeRestTimer();
@@ -1330,11 +1405,13 @@ function weightGroupNote(ex){
 
 function toggleSet(ex,i){
  const state=sessionState[ex.id];
+ if(!sessionClockState().totalMs) beginTotal();
+ state.startedAt=null;state.elapsedMs=0;state.changed=false;
  state.done[i]=!state.done[i];
  saveActiveSession();
  if(state.done[i]){
    beep(520,.06);
-   if(state.done.filter(Boolean).length<ex.sets) startRest(ex.rest);
+   if(ex.rest && state.done.filter(Boolean).length<ex.sets) startRest(ex.rest);
  } else stopRest();
  renderWorkout();
  if(restEndsAt&&restEndsAt>Date.now()) resumeRestTimer();
@@ -1421,7 +1498,7 @@ function adapt(ex,state){
        if(streak>=2 && levelIndex<ex.levels.length-1){ levelIndex++; target=ex.min; streak=0; }
      }
    }
-   progress[ex.id]={weight:0,target,sets:p.sets??ex.sets,topStreak:streak,levelIndex};
+   progress[ex.id]={weight:0,target,sets:p.sets??ex.sets,topStreak:streak,levelIndex,coachSets:p.coachSets};
    return;
  }
  if(state.feedback==="heavy"){
@@ -1438,13 +1515,14 @@ function adapt(ex,state){
      if(streak>=2 && weight>0){ weight=nextWeight(weight,1); target=ex.min; streak=0; }
    }
  }
- progress[ex.id]={weight,target,sets:p.sets??ex.sets,topStreak:streak};
+ progress[ex.id]={weight,target,sets:p.sets??ex.sets,topStreak:streak,coachSets:p.coachSets};
 }
 function nextExercise(ex){
  const state=sessionState[ex.id];
  if(!state.done.every(Boolean)){ alert("先把這個動作的組數完成，再進下一個。"); return; }
- if(!state.feedback){ alert("請先選擇這個動作的難度回饋。"); return; }
+ if(!ex.fixed&&!state.feedback){ alert("請先選擇這個動作的難度回饋。"); return; }
  if(activeIndex<currentWorkout().exercises.length-1){
+   if(state.startedAt!=null) $("#workClock").click();
    activeIndex++;
    stopRest();
    saveActiveSession();
@@ -1452,15 +1530,28 @@ function nextExercise(ex){
  }else finishWorkout();
 }
 function finishWorkout(){
+ clearInterval(workTimer);workTimer=null;
  const exercises=currentWorkout().exercises;
  const snapshot=exercises.map(e=>{
   const s=sessionState[e.id];
-  return {id:e.id,zh:e.zh,weight:s.prescribedWeight,target:s.prescribedTarget,sets:s.done.filter(Boolean).length,sets:s.done.filter(Boolean).length,level:s.prescribedLevel,feedback:s.feedback,isTime:!!e.isTime};
+  return {id:e.id,zh:e.zh,weight:s.prescribedWeight,target:s.prescribedTarget,sets:s.done.filter(Boolean).length,stage:e.stage,prefix:e.prefix,level:s.prescribedLevel,feedback:s.feedback,isTime:!!e.isTime};
  });
- if(["A","B"].includes(currentWorkoutKey)) exercises.forEach(e=>adapt(e,sessionState[e.id]));
+ const modern=currentWorkout().variant!=="legacy";
+ const completed=history.filter(h=>h.program==="1.9" && /^Full Body [AB]/.test(h.workout)).length;
+ if(["A","B"].includes(currentWorkoutKey)) exercises.filter(e=>!e.fixed).forEach(e=>{
+   const st=sessionState[e.id];
+   if(!modern || completed>=6 || st.feedback==="heavy"){
+     const before=st.prescribedWeight;
+     adapt(e,st);
+     if(modern && completed<9 && progress[e.id].weight>before){
+       progress[e.id].weight=before;
+       progress[e.id].target=st.prescribedTarget;
+     }
+   }
+ });
  storage.set("strengthProgress",progress);
 
- const entry={date:new Date().toISOString(),workout:currentWorkout().name,mode:["W","F","S"].includes(currentWorkoutKey)?"bodyweight":settings.mode,items:snapshot};
+ const entry={date:new Date().toISOString(),elapsedSec:sessionSeconds(sessionClockState()),program:modern?"1.9":undefined,workout:currentWorkout().name,mode:["W","F","S"].includes(currentWorkoutKey)?"bodyweight":settings.mode,items:snapshot};
  history.unshift(entry);
  history=history.slice(0,40); storage.set("strengthHistory",history);
  const summary=makeSummary(entry);
@@ -1484,9 +1575,11 @@ function makeSummary(h){
  if(h.kind==="cardio") return `【有氧訓練回報】\n日期：${new Date(h.date).toLocaleString("zh-TW")}\n課程：${h.workout}\n時間：約 ${h.durationMin} 分鐘\n體感：${feedbackText(h.feedback)}\n\n請依這次體感幫我調整下一次有氧。`;
  const mode=h.mode==="bodyweight"?"只有徒手":"有啞鈴";
  const lines=["【增肌訓練回報】",`日期：${new Date(h.date).toLocaleString("zh-TW")}`,`模式：${mode}`,`課表：${h.workout}`,""];
+ if(h.elapsedSec) lines.push("全程 "+formatClock(h.elapsedSec));
  h.items.forEach((i,idx)=>{
    const dose=i.level?`${i.level}｜${i.target}${i.isTime?"秒":"下"}`:(i.weight?`${i.weight} kg｜${i.target}${i.isTime?"秒":"下"}`:`徒手｜${i.target}${i.isTime?"秒":"下"}`);
-   lines.push(`${idx+1}. ${i.zh}｜${dose}${i.sets?" × "+i.sets+" 組":""}｜${feedbackText(i.feedback)}`);
+   if(i.stage && i.stage!==h.items[idx-1]?.stage) lines.push("【"+i.stage+"】");
+   lines.push(`${idx+1}. ${i.zh}｜${dose.replace("｜","｜"+(i.prefix||""))}${i.sets?" × "+i.sets+" 組":""}${i.feedback?"｜"+feedbackText(i.feedback):""}`);
  });
  lines.push("", "請依這次紀錄幫我調整下一次訓練，並維持同重量動作盡量集中。");
  return lines.join("\n");
@@ -1505,7 +1598,7 @@ function renderHistory(){
  if(!history.length){$("#historyList").innerHTML=`<div class="card empty"><div class="big">◌</div><h2>還沒有紀錄</h2><p>完成第一次訓練後，這裡會看到每次的訓練紀錄。</p></div>`;return;}
  $("#historyList").innerHTML=history.map((h,hi)=>{
    if(h.kind==="cardio") return `<div class="history-item"><strong>${new Date(h.date).toLocaleDateString("zh-TW")}｜${h.workout}</strong><div>${h.durationMin} 分鐘 · ${feedbackText(h.feedback)}</div><button class="secondary-btn" style="margin-top:10px;width:100%;padding:9px 12px" data-share-history="${hi}"><span aria-hidden="true">↗</span><span>產生回報</span></button></div>`;
-   return `<div class="history-item"><strong>${new Date(h.date).toLocaleDateString("zh-TW")}｜${h.workout}</strong><div>${h.items.map(i=>`${i.zh} ${i.level|| (i.weight?i.weight+"kg":"徒手")} · ${feedbackText(i.feedback)}`).join("　")}</div><button class="secondary-btn" style="margin-top:10px;width:100%;padding:9px 12px" data-share-history="${hi}"><span aria-hidden="true">↗</span><span>產生回報</span></button></div>`;
+   return `<div class="history-item"><strong>${new Date(h.date).toLocaleDateString("zh-TW")}｜${h.workout}</strong><div>${h.items.map(i=>`${i.zh} ${i.level|| (i.weight?i.weight+"kg":"徒手")}${i.feedback?" · "+feedbackText(i.feedback):""}`).join("　")}</div><button class="secondary-btn" style="margin-top:10px;width:100%;padding:9px 12px" data-share-history="${hi}"><span aria-hidden="true">↗</span><span>產生回報</span></button></div>`;
  }).join("");
  document.querySelectorAll("[data-share-history]").forEach(b=>b.onclick=()=>showSummary(makeSummary(history[+b.dataset.shareHistory]),"訓練回報"));
 }
@@ -1873,7 +1966,7 @@ function applyCoachUpdatePayload(data){
          clean[k]=v;
        }
      });
-     progress[id]={...(progress[id]||{}),...clean};
+     progress[id]={...(progress[id]||{}),...clean,...(clean.sets?{coachSets:true}:{})};
      changed.push(id);
    });
    storage.set("strengthProgress",progress);
@@ -2014,8 +2107,8 @@ window.addEventListener("pageshow",()=>{
 $("#tutorialSheet").onclick=e=>{ if(e.target===$("#tutorialSheet")) closeTutorial(); };
 bindTabs();
 </script>
-<script src="./schedule_patch.js?v=1.8.0"></script>
-<script src="./sync_guard.js?v=1.8.0"></script>
+<script src="./schedule_patch.js?v=1.9.0"></script>
+<script src="./sync_guard.js?v=1.9.0"></script>
 <script>recoverActiveSessionFromIndexedDB();</script>
 </body>
 </html>
