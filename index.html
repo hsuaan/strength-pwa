@@ -230,7 +230,7 @@ button:focus-visible{outline:3px solid rgba(17,17,17,.18);outline-offset:2px}
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.11.0</span></div>
+    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.12.0</span></div>
     <div class="top-actions">
       <button class="iconbtn cloud-mini" id="cloudBtn" aria-label="雲端同步"><span id="cloudDot" class="cloud-dot"></span><span>雲端</span></button>
       <button class="iconbtn install-mini" id="installBtn" aria-label="安裝 App"><span aria-hidden="true">＋</span><span>安裝</span></button>
@@ -647,7 +647,7 @@ async function idbClearActiveSession(){
 function makeActiveSessionPayload(){
  if(!currentWorkoutKey || currentWorkoutKey!==getTodayPlan().type) return null;
  return {
-   version:5,
+   version:6,
    date:dateKey(),
    workoutKey:currentWorkoutKey,
    mode:settings.mode,
@@ -679,7 +679,7 @@ function loadActiveSession(s){
  }
  activeIndex=Math.max(0,Number(s.activeIndex)||0);
  sessionState=s.sessionState&&typeof s.sessionState==="object"?s.sessionState:{};
- if((s.version||0)<5 && !Object.values(sessionState).some(x=>x.done?.some(Boolean)||x.feedback)){
+ if((s.version||0)<6 && !activeIndex && !Object.values(sessionState).some(x=>x.done?.some(Boolean)||x.feedback||x.startedAt!=null||x.elapsedMs||x.totalStart!=null||x.totalMs)){
    sessionState={};activeIndex=0;
  }
  restEndsAt=Number(s.restEndsAt)||null;
@@ -984,6 +984,7 @@ function plateRecipe(weight){
  return plateRecipes[String(Number(weight))] || "";
 }
 function weightText(ex){
+ if(ex.bottle && ex.weight>0) return "水瓶 "+ex.weight+" kg／手";
  if(ex.levels) return ex.levelLabel;
  if(ex.weight===0) return ex.weightMode;
  return `${ex.weightMode} ${ex.weight} kg`;
@@ -1442,7 +1443,7 @@ function renderWorkout(){
    if(first.fill && !first.fill.closed){renderFill(first);return}
  }
  const phase=workout.exercises.filter(e=>e.stage===ex.stage);
- const note={intro:"適應期 · 輔助動作減量",recovery:"昨天完成 B · 手臂恢復",legacy:"接續舊版進度"}[workout.variant]||"進度自動保存";
+ const note={intro:"適應期 · 前 3 次主訓練",recovery:"昨天完成 B · 手臂恢復",legacy:"接續舊版進度"}[workout.variant]||"進度自動保存";
  const doneCount=state.done.filter(Boolean).length;
  const allDone=doneCount===ex.sets;
  const progressPct=((activeIndex + doneCount/ex.sets)/currentWorkout().exercises.length)*100;
@@ -1479,7 +1480,7 @@ function renderWorkout(){
      <div class="cues">${ex.cues.map(c=>`<div class="cue">${c}</div>`).join("")}</div>
      <div class="clock-row"><button class="cardio-start" id="workClock"></button><button id="resetClock">重設</button></div>
      <div class="sets">${setRows}</div>
-     <div class="restbox" id="restbox"><div><div class="kicker" style="color:#aaa">REST</div><div class="resttime" id="resttime">${ex.rest}</div></div><div class="rest-actions"><button id="minusRest">-15s</button><button id="skipRest">跳過</button></div></div>
+     <div class="restbox" id="restbox"><div><div class="kicker" style="color:#aaa">REST</div><div class="resttime" id="resttime">${ex.rest}</div></div><div class="rest-actions"><button id="plusRest">+15s</button><button id="minusRest">-15s</button><button id="skipRest">跳過</button></div></div>
      <div class="feedback ${allDone&&!ex.fixed?'show':''}" id="feedback">
        <div class="feedback-title">這個重量 / 難度怎麼樣？</div>
        <div class="feedback-grid">
@@ -1504,13 +1505,20 @@ function renderWorkout(){
 }
 
 function weightGroupNote(ex){
- if(settings.mode!=="dumbbell" || ex.weight===0) return "";
+ if(settings.mode!=="dumbbell") return "";
+ if(ex.bottle) return '<div class="groupnote">每手一瓶，約 500 mL 水。可先徒手練習。</div>';
+ if(activeIndex===0 && currentWorkout().program && ["A","B"].includes(currentWorkoutKey)){
+   const prep=currentWorkoutKey==="A"?"單顆 4 → 每手 3 → 每手 2.5 kg":"單顆 4 → 每手 2.5 kg";
+   return '<div class="groupnote">起始配重（僅槓片） · '+prep+'。依當天動作卡調整。</div>';
+ }
+ if(ex.weight===0) return "";
  const list=currentWorkout().exercises.map((_,i)=>prescribedExerciseAt(i));
  const same=list.filter(x=>x.weight===ex.weight).length;
  const next=list[activeIndex+1];
  let right="";
  if(next){
    if(next.weight===ex.weight) right="下一個不用換重量";
+   else if(next.bottle) right="下一個改用水瓶";
    else if(next.weight>0) right=`下一個換 ${next.weight} kg`;
    else right="後面進入徒手";
  }
@@ -1562,6 +1570,7 @@ function resumeRestTimer(){
 }
 function showRestUI(){ const el=$("#restbox"); if(el&&restEndsAt&&restEndsAt>Date.now()){el.classList.add("show");restTick();
  $("#skipRest").onclick=()=>stopRest(true);
+ $("#plusRest").onclick=()=>{restEndsAt+=15000;restTick();saveActiveSession()};
  $("#minusRest").onclick=()=>{
    restEndsAt=Math.max(Date.now(),restEndsAt-15000);
    restTick(); saveActiveSession();
@@ -1616,17 +1625,17 @@ function adapt(ex,state){
    return;
  }
  if(state.feedback==="heavy"){
-   if(weight>0) weight=nextWeight(weight,-1);
+   if(weight>0&&!ex.bottle) weight=nextWeight(weight,-1);
    target=Math.max(ex.min,target-1); streak=0;
  }else if(state.feedback==="light"){
-   if(weight>0 && target>=ex.max-1){ weight=nextWeight(weight,1); target=ex.min; }
+   if(weight>0 && !ex.bottle && target>=ex.max-1){ weight=nextWeight(weight,1); target=ex.min; }
    else target=Math.min(ex.max,target+1);
    streak=0;
  }else{
    if(target<ex.max) target++;
    else{
      streak++;
-     if(streak>=2 && weight>0){ weight=nextWeight(weight,1); target=ex.min; streak=0; }
+     if(streak>=2 && weight>0 && !ex.bottle){ weight=nextWeight(weight,1); target=ex.min; streak=0; }
    }
  }
  progress[ex.id]={weight,target,sets:p.sets??ex.sets,topStreak:streak,coachSets:p.coachSets};
@@ -1650,14 +1659,16 @@ function finishWorkout(){
  const exercises=currentWorkout().exercises;
  const snapshot=exercises.map(e=>{
   const s=sessionState[e.id];
-  return {id:e.id,zh:e.zh,weight:s.prescribedWeight,target:s.prescribedTarget,sets:s.done.filter(Boolean).length,stage:e.stage,prefix:e.prefix,level:s.prescribedLevel,feedback:s.feedback,isTime:!!e.isTime};
+  return {id:e.id,zh:e.zh,bottle:e.bottle,weight:s.prescribedWeight,target:s.prescribedTarget,sets:s.done.filter(Boolean).length,stage:e.stage,prefix:e.prefix,level:s.prescribedLevel,feedback:s.feedback,isTime:!!e.isTime};
  });
  const at=snapshot.findIndex(item=>item.stage==="收操");
  if(at>=0) snapshot.splice(at,0,...fillItems(sessionClockState().fill));
  const modern=currentWorkout().variant!=="legacy";
- const completed=history.filter(h=>h.program==="1.9" && /^Full Body [AB]/.test(h.workout)).length;
+ const program=currentWorkout().program||(modern?"1.9":undefined);
+ const completed=history.filter(h=>h.program===program && /^Full Body [AB]/.test(h.workout)).length;
  if(["A","B"].includes(currentWorkoutKey)) exercises.filter(e=>!e.fixed).forEach(e=>{
    const st=sessionState[e.id];
+   if(program==="1.12" && e.id==="v12_pushup" && completed<6) return;
    if(!modern || completed>=6 || st.feedback==="heavy"){
      const before=st.prescribedWeight;
      adapt(e,st);
@@ -1669,7 +1680,7 @@ function finishWorkout(){
  });
  storage.set("strengthProgress",progress);
 
- const entry={date:new Date().toISOString(),elapsedSec:sessionSeconds(sessionClockState()),program:modern?"1.9":undefined,workout:currentWorkout().name,mode:["W","F","S"].includes(currentWorkoutKey)?"bodyweight":settings.mode,items:snapshot};
+ const entry={date:new Date().toISOString(),elapsedSec:sessionSeconds(sessionClockState()),program,workout:currentWorkout().name,mode:["W","F","S"].includes(currentWorkoutKey)?"bodyweight":settings.mode,items:snapshot};
  history.unshift(entry);
  history=history.slice(0,40); storage.set("strengthHistory",history);
  const summary=makeSummary(entry);
@@ -1695,7 +1706,7 @@ function makeSummary(h){
  const lines=["【增肌訓練回報】",`日期：${new Date(h.date).toLocaleString("zh-TW")}`,`模式：${mode}`,`課表：${h.workout}`,""];
  if(h.elapsedSec) lines.push("全程 "+formatClock(h.elapsedSec));
  h.items.forEach((i,idx)=>{
-   const dose=i.level?`${i.level}｜${i.target}${i.isTime?"秒":"下"}`:(i.weight?`${i.weight} kg｜${i.target}${i.isTime?"秒":"下"}`:`徒手｜${i.target}${i.isTime?"秒":"下"}`);
+   const dose=i.level?`${i.level}｜${i.target}${i.isTime?"秒":"下"}`:(i.weight?`${i.bottle?"每手水瓶 ":""}${i.weight} kg｜${i.target}${i.isTime?"秒":"下"}`:`徒手｜${i.target}${i.isTime?"秒":"下"}`);
    if(i.stage && i.stage!==h.items[idx-1]?.stage) lines.push("【"+i.stage+"】");
    lines.push(`${idx+1}. ${i.zh}｜${dose.replace("｜","｜"+(i.prefix||""))}${i.sets?" × "+i.sets+" 組":""}${i.feedback?"｜"+feedbackText(i.feedback):""}`);
  });
@@ -2225,8 +2236,8 @@ window.addEventListener("pageshow",()=>{
 $("#tutorialSheet").onclick=e=>{ if(e.target===$("#tutorialSheet")) closeTutorial(); };
 bindTabs();
 </script>
-<script src="./schedule_patch.js?v=1.11.0"></script>
-<script src="./sync_guard.js?v=1.11.0"></script>
+<script src="./schedule_patch.js?v=1.12.0"></script>
+<script src="./sync_guard.js?v=1.12.0"></script>
 <script>recoverActiveSessionFromIndexedDB();</script>
 </body>
 </html>

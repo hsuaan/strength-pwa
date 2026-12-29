@@ -1,6 +1,6 @@
 (() => {
-  if (window.__strengthFinalScheduleV1110) return;
-  window.__strengthFinalScheduleV1110 = true;
+  if (window.__strengthFinalScheduleV1120) return;
+  window.__strengthFinalScheduleV1120 = true;
 
 
   const cloneEx = (src, id, extra={}) => ({
@@ -60,6 +60,12 @@
 
   // 每組為完整的計時段。左右側動作用相鄰的兩組輪替。
   const moves = {
+    hinge:["徒手髖鉸鏈","Hip Hinge","腳掌踩穩，膝蓋微彎","雙手扶髖，臀部向後移","背部保持自然，緩慢站直","大腿後側拉長","彎腰低頭或蹲太低","69,21 M80 27L131 48L115 66L119 84H97 M85 30L90 49L124 45 M145 48H172L164 41"],
+    wallPush:["靠牆推撐","Wall Push-up","雙手扶牆略寬於肩","手肘彎曲讓胸口靠近牆","身體成一直線再推回","胸部與手臂出力","腰部下沉","76,15 M85 26L139 84H122 M88 30L68 47L44 29V17 M40 6V86"],
+    rdl:["羅馬尼亞硬舉","Romanian Deadlift","雙手握啞鈴，膝蓋微彎","臀部向後移，啞鈴沿腿下降","背部維持自然，腿後有拉伸感就站回","大腿後側出力","圓背或硬把啞鈴放到地上","66,20 M77 27L131 47L115 65L119 84H96 M82 30L88 66 M73 68H105 M74 62V74 M104 62V74 M145 48H172L164 41"],
+    lateral:["側平舉","Lateral Raise","站穩，手肘稍微彎曲","雙臂向兩側抬到舒適高度","控制放下，不用甩動","肩膀外側出力","聳肩或身體擺動","100,14 M100 26V55L80 84 M100 55L120 84 M100 30L68 33L40 29 M100 30L132 33L160 29 M38 23V35 M162 23V35 M52 56L42 43L41 52 M148 56L158 43L159 52"],
+    reverseFly:["俯身反向飛鳥","Reverse Fly","屈髖俯身，背部保持自然","手肘微彎，雙臂朝兩側展開","慢慢回到肩膀下方","後肩與上背出力","靠腰甩動或聳肩","100,22 M100 34V58L78 83 M100 58L122 83 M100 37L67 41L40 52 M100 37L133 41L160 52 M38 45V57 M162 45V57"],
+    walkEasy:["舒適步行","Easy Walk","選擇平坦空間或原地踏步","雙臂放鬆，自然擺動","保持能輕鬆說話的速度","身體微暖，呼吸順暢","勉強加速或跨太大步","105,13 M102 25L97 54L66 81H78 M97 54L125 83H141 M102 32L121 49L138 36 M102 32L80 46L64 36"],
     scapWall:["站姿扶牆肩胛推撐","Wall Scapular Push-up","面牆站立，手掌與肩同高貼牆","手肘保持伸直，胸口緩慢靠近牆面","輕推牆面讓肩胛分開，來回練習","肩胛骨平順靠攏再分開","彎肘、聳肩或塌腰","92,14 M98 26L116 54L136 84H119 M99 31H49V21 M44 6V87 M73 51H98L91 45 M73 51L80 57"],
     wallHinge:["扶牆胸椎伸展","Wall Thoracic Stretch","雙手扶牆，雙腳後退，膝蓋微彎","臀部向後移，胸口向下放鬆","緩慢回正再重複，保持自然呼吸","上背和肩膀周圍輕微伸展","腰部過度下凹或強壓肩膀","76,45 M87 38L143 39L134 61L144 84H123 M87 38L38 25V14 M33 6V87 M107 51V71L100 64 M107 71L114 64"],
     stepTouch:["左右併步","Step Touch","雙腳與髖同寬，膝蓋放鬆","向右踏一小步，左腳跟著輕點","換方向重複，保持輕鬆呼吸","重心平穩左右移動","交叉雙腳或跳躍","95,13 M95 25L95 50 M95 32L71 45L55 38 M95 32L119 45L135 38 M95 50L82 66L78 83H68 M95 50L120 66L142 83H152 M136 56H174L166 48 M174 56L166 64"],
@@ -266,7 +272,7 @@
       exercises:[...block(key,0,warm[key]),...main,...block(key,2,cool[key])]};
   }
   function completedCount(){
-    return history.filter(h=>h.program==="1.9" && mainTypeFromEntry(h)).length;
+    return history.filter(h=>h.program==="1.12" && mainTypeFromEntry(h)).length;
   }
   function variantFor(key){
     if(key==="U"){
@@ -305,6 +311,84 @@
     }
   }
 
+  // Keep the previous builder above for sessions already in progress.
+  const strengthWarm=[["march",1,150],["roll",1,45],["hinge",1,10,0,"下"],["squat",1,10,0,"下"],["wallPush",1,10,0,"下"],["step",1,6,0,"每側下"]];
+  const easyWarm=[["march",1,300],["roll",1,60],["circles",1,60]];
+  const strengthCool=[...["chest","cross","quad","ham"].map(stretch),breathe];
+  const easyCool=[stretch("hug"),child,longBreath];
+  const mobilityRows={
+    W:[["cat",2,10,30,"下"],["bird",2,8,45,"每側下"],["thread",2,8,30,"每側下"],
+       ["hip",2,30,30,"每側秒"],["sideChild",2,30,30,"每側秒"],["walkEasy",1,840]],
+    F:[["walkEasy",1,720],["wall",2,10,30,"每側下"],
+       ...["calfWall","quad","hip","ham"].map(id=>[id,2,30,30,"每側秒"]),["fly",2,30,30]],
+    S:[["walkEasy",1,780],...["cross","chest","reach"].map(id=>[id,2,30,20,"每側秒"]),
+       ["book",2,8,30,"每側下"],["twist",2,30,30,"每側秒"],["calfWall",2,30,30,"每側秒"]]
+  };
+  function buildBalanced(set,key,variant){
+    const intro=variant==="intro", recovery=variant==="recovery";
+    const weighted=set===baseWorkouts;
+    const mainDay=["A","B"].includes(key);
+    const prep=mainDay?strengthWarm:[...easyWarm,...(key==="U"?[["wrist",1,60]]:key==="F"?[["ankle",1,30,0,"每側秒"]]:[])];
+    const finish=mainDay||key==="U"?strengthCool:easyCool;
+    const fixed=(stage,rows)=>block(key,stage,rows).map(e=>({...e,id:e.id.replace("v19_","v12_")}));
+    const warmup=fixed(0,prep);
+    warmup[0].id+="_"+variant;
+    // Separate prescriptions prevent an old saved target from overriding the new cycle.
+    function lift(id,sets,target,rest,prefix="",extra={}){
+      const src=findBase(id);
+      return resistance(cloneEx(src,"v12_"+id),sets,target,rest,prefix,extra);
+    }
+    function drill(id,sets,target,rest,weight,weightMode,extra={}){
+      const [e]=fixed(1,[[id,sets,target,rest,"下"]]);
+      return {...e,id:"v12_"+id,weight,weightMode,min:8,max:15,fixed:false,...extra};
+    }
+    const bottle=id=>drill(id,2,12,60,weighted?0.5:0,weighted?"每手水瓶":"徒手",{bottle:true,min:10});
+    let main;
+    if(key==="U"){
+      main=[...fixed(1,[["angel",2,10,45,"下"],["scapWall",2,45,30],["wallHinge",2,45,30]]),
+        ...(recovery?[]:[bottle("reverseFly")]),
+        ...fixed(1,[["ytw",2,6,60,"每姿勢下"],["seated",2,8,30,"每側下"]]),
+        lift("plank",2,20,60),...fixed(1,[["knee",2,8,45,"每側下"],["walkEasy",1,recovery?540:360]])];
+    }else if(!mainDay) main=fixed(1,mobilityRows[key]);
+    else if(!weighted){
+      main=set[key].exercises.map(e=>resistance(e,intro?2:3,e.target,e.rest,
+        ["bw_lunge","bw_deadbug"].includes(e.id)?"每側":""));
+    }else{
+      const sets=intro?2:3;
+      const row=lift("row",3,10,90,"每側",{weightMode:"單顆"});
+      const rdl=drill("rdl",2,10,90,2.5,"每手",{max:12});
+      const side=bottle("lateral");
+      main=key==="A"?[
+        lift("goblet",sets,10,90),row,lift("floorpress",sets,10,90,"",{weight:3}),
+        rdl,lift("shoulder",2,8,75),side,lift("calf",2,15,45),lift("deadbug",2,6,45,"每側")
+      ]:[
+        row,lift("pushup",sets,intro?8:6,90,"",{min:4,zh:"標準伏地挺身"}),
+        rdl,lift("curl",2,10,75),lift("triceps",2,10,75),lift("lunge",sets,8,90,"每側"),
+        side,lift("plank",2,20,45)
+      ];
+    }
+    const name=key==="U"?(recovery?"肩胛穩定＋核心恢復":"肩胛穩定＋後肩＋核心"):
+      key==="F"?"下半身恢復＋伸展":set[key].name;
+    return {name,variant,program:"1.12",duration:"40–50 分",times:mainDay?[6,33,5]:key==="W"||key==="S"?[7,32,5]:[8,31,5],
+      exercises:[...warmup,...main,...fixed(2,finish)]};
+  }
+  const previousWorkout=currentWorkout;
+  currentWorkout=function(){
+    const key=currentWorkoutKey;
+    const set=settings.mode==="bodyweight"?bodyweightWorkouts:baseWorkouts;
+    const saved=["intro","standard","recovery"].find(v=>sessionState["v12_"+key+"0_march_"+v]);
+    if(!saved && Object.keys(sessionState).length) return previousWorkout();
+    const variant=saved||variantFor(key);
+    const id="balanced-"+settings.mode+key+variant;
+    if(!plans.has(id)) plans.set(id,buildBalanced(set,key,variant));
+    return plans.get(id);
+  };
+  for(const key of Object.keys(warm)){
+    buildBalanced(baseWorkouts,key,"standard").exercises.filter(e=>!e.fixed).forEach(e=>knownExerciseIds.add(e.id));
+  }
+  weekly[1].label="肩胛穩定＋後肩＋核心";
+  weekly[4].label="下半身恢復＋伸展";
+
   // UI 文案。
 
 
@@ -312,12 +396,12 @@
   if(planHero){
     const sub=planHero.querySelector(".sub");
     const pill=planHero.querySelector(".pill");
-    if(sub) sub.textContent="3 天全身重訓・1 天手臂核心・3 天穩定與伸展";
+    if(sub) sub.textContent="3 天全身重訓・1 天肩胛核心・3 天穩定與伸展";
     if(pill) pill.textContent="每週 7 天";
   }
 
   const planNote=document.querySelector("#planSection .small-note");
   if(planNote){
-    planNote.textContent="每天目標 40–50 分鐘。正式訓練後預留收操，預計不足 44 分鐘時自動安排輕鬆補時，可略過。前 3 次主訓練採適應版，輔助動作 2 組並加入 4 分鐘踏步。週二包含扶牆肩胛推撐與胸椎伸展。週一完成 B，週二改做 6 分鐘恢復活動取代手臂負重。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
+    planNote.textContent="每天目標 40–50 分鐘。正式訓練後預留收操，預計不足 44 分鐘時自動安排輕鬆補時，可略過。前 3 次主訓練採適應版，伏地挺身 2 組 × 8 下，正式期 3 組 × 6 下。週一完成 B，週二取消反向飛鳥，步行增至 9 分鐘。啞鈴重量只計槓片，握桿和鎖扣另計。週三、五、日免器材，跑步自行安排。Full Body A/B 依實際完成順序輪替。";
   }
 })();

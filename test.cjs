@@ -30,7 +30,7 @@ for(const mode of ['dumbbell','bodyweight']){
    const legacy={...data};
    const old=run('currentState().activeSession');
    const previous=JSON.parse(JSON.stringify(old));
-   delete previous.sessionState.v19_U1_scapWall;
+   previous.version=5;previous.sessionState={v19_U0_march:{done:[true],prescribedSets:1}};
    delete previous.sessionState.v19_U1_wallHinge;
    previous.sessionState.v19_U0_march.done[0]=true;
    previous.activeIndex=1;
@@ -57,7 +57,20 @@ for(const mode of ['dumbbell','bodyweight']){
  assert.equal(new Set(exercises.map(e=>e.id)).size,n);
  assert.deepEqual([...new Set(exercises.map(e=>e.stage))],['暖身','正式訓練','收操']);
  if(key==='U')assert.equal(run('currentWorkout().variant'),day===8?'recovery':'standard');
- if('AB'.includes(key))assert.equal(exercises.filter(e=>!e.fixed).reduce((s,e)=>s+e.sets,0),day<7?15:18);
+ if('AB'.includes(key)&&mode==='dumbbell'){
+   const main=exercises.filter(e=>e.stage==='正式訓練');
+   assert.equal(main.reduce((s,e)=>s+e.sets,0),day<7?17:19);
+   const push=main.find(e=>e.id==='v12_pushup');
+   if(key==='B'){
+     assert.deepEqual([push.sets,push.target],day<7?[2,8]:[3,6]);
+     assert.equal(run('sessionState.v12_pushup.prescribedTarget'),day<7?8:6);
+   }else assert.equal(run('sessionState.v12_floorpress.prescribedWeight'),3);
+   assert.deepEqual(Array.from(main.filter(e=>e.weight&&!e.bottle),e=>e.weight),key==='A'?[4,4,3,2.5,2.5]:[4,2.5,2.5,2.5]);
+   assert(main.some(e=>e.svg==='lateral'&&e.weight===0.5));
+   assert(main.some(e=>e.svg==='rdl'&&e.weight===2.5));
+ }
+ if(mode==='bodyweight')assert(exercises.every(e=>e.weight===0));
+ if(key==='U')assert.equal(exercises.some(e=>e.svg==='reverseFly'),day===1);
  for(let i=0;i<n;i++){
  assert($('#workClock'));
  assert.equal(run('activeIndex'),i);
@@ -75,16 +88,18 @@ for(const mode of ['dumbbell','bodyweight']){
    assert.match($('#workClock').textContent,/時間到/);
    $('.donebtn').click();
    assert.equal(run('restEndsAt-Date.now()'),30000);
+   run('showRestUI()');$('#plusRest').click();assert.equal(run('restEndsAt-Date.now()'),45000);
+   $('#minusRest').click();assert.equal(run('restEndsAt-Date.now()'),30000);
    run('stopRest()');
  }
  if(day===0 && i===0){
    $('#resetClock').click();$('#workClock').click();
    date+=10000;run('renderWorkout()');
-   assert.match($('#workClock').textContent,/01:50/);
+   assert.match($('#workClock').textContent,/02:20/);
    $('#totalTime').click();date+=30000;run('renderWorkout()');
-   assert.match($('#workClock').textContent,/01:50/);
+   assert.match($('#workClock').textContent,/02:20/);
    assert.match($('#totalTime').textContent,/00:10/);
-   $('#workClock').click();date+=110000;run('renderWorkout()');
+   $('#workClock').click();date+=140000;run('renderWorkout()');
    assert.match($('#workClock').textContent,/時間到/);
  }
  if(day===0 && exercises[i].svg==='chest'){
@@ -104,7 +119,7 @@ for(const mode of ['dumbbell','bodyweight']){
  if(!exercises[i].fixed) $('[data-feedback=good]').click();
  const boundary=exercises[i].stage==='正式訓練' && exercises[i+1]?.stage==='收操';
  if(boundary){
-   const expectedCool=['A','B'].includes(key)?300:360;
+   const expectedCool=300;
    assert.equal(run('cooldownSeconds(currentWorkout())'),expectedCool);
    const estimate=[2648,2488,2504,2506,2411,2648,2458,2505,2593,2504,2730,2411,2505,2458][day];
    const projected=mode==='dumbbell'?estimate:[2640,2639,2999,3100,2400,2600,2420][day%7];
