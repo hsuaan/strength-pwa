@@ -1,6 +1,6 @@
 (() => {
-  if (window.__strengthFinalScheduleV1140) return;
-  window.__strengthFinalScheduleV1140 = true;
+  if (window.__strengthFinalScheduleV1150) return;
+  window.__strengthFinalScheduleV1150 = true;
 
 
   const cloneEx = (src, id, extra={}) => ({
@@ -111,6 +111,11 @@
     reach:["站姿側伸展","Side Reach","雙腳分開站穩","單手越過頭頂，身體向對側伸展","每組左右兩側都要做","軀幹側面伸展","身體向前傾","83,22 M91 34L104 55L80 83 M104 55L129 83 M91 34L107 10H68 M91 34L69 56"],
     calfHold:["雙腳提踵・頂端停 1 秒","Paused Calf Raise","雙腳與髖同寬，扶穩固定支撐","用 1 秒踮起腳尖，保持 1 秒","用 2 秒慢慢放下腳跟","小腿收縮，重心均勻","彈跳、腳踝外翻","90,12 M90 25V49L83 77L96 85 M90 49L102 77L115 85 M90 31L127 36V85 M71 74V56 M66 61L71 56L76 61"],
     calfSingle:["扶牆單腳提踵","Supported Single-leg Calf Raise","手扶穩固牆面，另一腳離地","站立腳踮起，保持骨盆平穩","慢慢放下，聽提示換邊","站立側小腿出力","借力跳起、身體側傾","85,12 M85 24L90 48V77L105 85 M90 48L107 60L74 67 M85 30L112 40L136 27 M140 8V85 M62 72V48 M57 53L62 48L67 53"],
+    chin:["下巴回收","Chin Tuck","坐直平視，放鬆肩膀與下顎","頭部輕輕水平後移，不低頭","停 5 秒再放鬆，保持呼吸","後頸輕微拉長","低頭、咬牙或用力後頂","99,24 M99 35V47L91 80 M79 52L99 47L119 52 M79 52L72 81 M119 52L126 81 M91 25L87 28"],
+    nod:["仰躺微點頭","Supine Chin Nod","仰躺屈膝，後腦勺貼地","輕輕做小幅度點頭，頭不要抬起","停 5 秒再放鬆，保持呼吸","頸部輕輕出力","抬頭、憋氣或用力壓地","29,76 M40 78L57 74L106 78L138 41L162 83H177 M56 73L73 61L94 71"],
+    thorax:["坐姿胸椎伸展","Seated Thoracic Extension","穩固椅背支撐上背，腳掌踩穩","雙手輕扶後腦，上背輕輕向後伸展","停 3 秒，慢慢回正","胸前溫和打開","拱腰、甩頭或用手拉脖子","74,14 M81 24L96 39L99 59H136V84H152 M91 34L110 15L84 10 M84 36V63H116 M89 64V85 M113 64V85"],
+    slide:["靠牆滑手","Wall Slide","面向牆壁，雙前臂輕貼牆面","沿牆向上滑 2 秒，不勉強抬高","慢慢下滑 2 秒","肩胛骨順暢移動","聳肩或過度拱腰","92,19 M92 30V57L85 84 M92 57L105 84 M93 33L130 31V7 M136 5V86"],
+    rotate:["側躺肩關節外旋","Side-lying External Rotation","側躺，上方手肘彎曲 90 度並貼近身體","手肘不移動，前臂用 2 秒向上旋轉","用 2 秒放下，提示後換邊","肩膀後側輕微出力","軀幹跟著翻轉或手肘離身","35,62 M46 67L107 73L141 76L180 80 M55 68L85 66L89 32 M55 70L35 81L18 72"],
     kneeSide:["屈膝側平板支撐","Bent-knee Side Plank","側躺屈膝，前臂貼地，手肘置於肩膀正下方","收腹抬髖，肩膀、髖部與膝蓋連成直線","保持呼吸，提示音響後換側，左右完成算一組","側腹和臀部外側出力","聳肩、骨盆往後翻或髖部下沉","37,21 M48 30L96 56L147 83L181 57 M48 30V83H15 M48 30L80 26L96 56"],
     heel:["仰躺腳跟滑行","Heel Slide","仰躺屈膝，腳掌著地","單側腳跟沿地板向前滑","收回再換腳，緩慢交替","腹部輕微出力","骨盆左右晃動","24,72 M37 80H97L130 43L153 81H166 M97 80H187"]
   };
@@ -415,6 +420,45 @@
     return {name:fly?"肩胛穩定＋後肩＋核心":name,variant,optionalFly:weighted&&!legacy&&!prior&&key==="U"&&recovery,fly,program:"1.12",duration:"40–50 分",times:mainDay?[6,33,5]:key==="W"||key==="S"?[7,32,5]:[8,31,5],
       exercises:[...warmup,...main,...fixed(2,finish)]};
   }
+  const arrows={
+    chin:"M111 22H145m-6 -6l6 6 -6 6",
+    nod:"M27 56Q38 43 49 60m-9 -2l9 2 1 -9",
+    thorax:"M65 42Q49 29 57 13m-8 5l8 -5 3 9",
+    slide:"M152 43V10m-6 6l6 -6 6 6",
+    rotate:"M61 56Q57 35 78 31m-7 -5l7 5 -5 7"
+  };
+  for(const [id,path] of Object.entries(arrows)){
+    svgs[id]=svgs[id].replace("</svg>",'<path fill="none" stroke="#087961" stroke-width="3" stroke-linecap="round" d="'+path+'"/></svg>');
+  }
+  function posturePlan(plan,key){
+    const a=plan.exercises;
+    a[0].id=a[0].id.replace(/_14$/,"")+"_15";
+    const drill=(id,n,pace,sets=1,rest=0,prefix="",stage=1)=>{
+      const [e]=block(key,stage,[[id,sets,n,rest,prefix+"下"]]);
+      return {...e,id:"posture_"+id,pace,swap:prefix?5:0,posture:true};
+    };
+    const start=()=>a.findIndex(e=>e.stage===stages[1]);
+    const chin=stage=>drill("chin",6,7,1,0,"",stage);
+    const spine=stage=>drill("thorax",8,5,1,0,"",stage);
+    const slide=drill("slide",10,4,2,45),rot=drill("rotate",10,4,1,0,"每側"),nod=drill("nod",6,7);
+    if(key==="A"||key==="B"){
+      a[0].target=105;a[1].target=30;
+      const monday=localDay(new Date())===0;
+      a.splice(2,0,chin(0),...(monday?[spine(0)]:[]));
+      plan.times=[monday?6:5,34,5];
+    }else if(key==="U"||key==="F"){
+      a[0].target=180;plan.times=[6,33,5];
+      if(key==="U"){
+        a.splice(start(),1,slide);
+        a.splice(a.findIndex(e=>e.svg==="ytw"),0,rot);
+        a.splice(a.findIndex(e=>e.svg==="knee"),0,nod);
+      }else{
+        a.find(e=>e.svg==="walkEasy").target=600;
+        a.splice(start(),0,slide,rot,nod);
+      }
+    }else a.splice(start(),0,chin(1),spine(1));
+    return plan;
+  }
   const previousWorkout=currentWorkout;
   currentWorkout=function(){
     const key=currentWorkoutKey;
@@ -422,12 +466,16 @@
     const variants=["intro","standard","recovery"];
     const old=variants.find(v=>sessionState["v12_"+key+"0_march_"+v]);
     const prior=variants.find(v=>sessionState["v12_"+key+"0_march_"+v+"_13"]);
-    const saved=old||prior||variants.find(v=>sessionState["v12_"+key+"0_march_"+v+"_14"]);
+    const v14=variants.find(v=>sessionState["v12_"+key+"0_march_"+v+"_14"]);
+    const saved=old||prior||v14||variants.find(v=>sessionState["v12_"+key+"0_march_"+v+"_15"]);
     if(!saved && Object.keys(sessionState).length) return previousWorkout();
     const variant=saved||variantFor(key);
-    const fly=key==="U"&&variant==="recovery"&&sessionState.v12_U0_march_recovery_14?.fly===true;
-    const id="balanced-"+settings.mode+key+variant+(old?"-old":prior?"-13":"-14")+(fly?"-fly":"");
-    if(!plans.has(id)) plans.set(id,buildBalanced(set,key,variant,!!old,!!prior,fly));
+    const fly=key==="U"&&variant==="recovery"&&(sessionState.v12_U0_march_recovery_15||sessionState.v12_U0_march_recovery_14)?.fly===true;
+    const id="balanced-"+settings.mode+key+variant+(old?"-old":prior?"-13":v14?"-14":"-15")+(fly?"-fly":"");
+    if(!plans.has(id)){
+      const plan=buildBalanced(set,key,variant,!!old,!!prior,fly);
+      plans.set(id,old||prior||v14?plan:posturePlan(plan,key));
+    }
     return plans.get(id);
   };
   for(const key of Object.keys(warm)){
@@ -436,6 +484,68 @@
   weekly[1].label="肩胛穩定＋後肩＋核心";
   weekly[4].label="下半身恢復＋伸展"; weekly[6].label="全身活動度＋伸展（彈性休息）";
 
+  // Independent, deadline-based mini session. Do not enter the workout history.
+  const rounds=[
+    ["chin",40,"眼睛平視，頭部輕輕後移。每次停 5 秒，放鬆 3 秒。"],
+    ["roll",30,"肩膀放鬆，先向後繞環，再向前繞環。"],
+    ["slide",40,"前臂輕貼牆面，向上、向下各 2 秒。"],
+    ["chest",20,"左前臂貼牆，胸口輕輕轉離牆面。","左側"],
+    ["chest",20,"換右前臂貼牆，肩膀放鬆。","右側"],
+    ["breath",30,"放鬆下顎與肩膀，一手放腹部，慢慢呼吸。"]
+  ];
+  const dialog=$("#neckDialog");
+  let miniStart=null,miniMs=0,miniTimer=null,shown=-1;
+  const miniElapsed=()=>miniMs+(miniStart===null?0:Math.max(0,Date.now()-miniStart));
+  function pauseMini(){
+    miniMs=Math.min(180000,miniElapsed());
+    miniStart=null;clearInterval(miniTimer);miniTimer=null;
+  }
+  function paintMini(){
+    const elapsed=Math.min(180,Math.floor(miniElapsed()/1000));
+    let index=0,left=elapsed;
+    while(index<rounds.length&&left>=rounds[index][1])left-=rounds[index++][1];
+    const done=index===rounds.length;
+    if(done) pauseMini();
+    if(shown!==index){
+      if(shown>=0&&index>shown)beep(done?880:660,.22);
+      shown=index;
+      const [id,,tip,side]=rounds[index]||[];
+      $("#neckTitle").textContent=done?"練習完成":moves[id][0]+(side?" · "+side:"");
+      $("#neckArt").innerHTML=done?"":svgs[id];
+      $("#neckTip").textContent=done?"休息一下，回到舒服的姿勢。":tip;
+      const next=rounds[index+1];
+      $("#neckNext").textContent=done?"本次共 3 分鐘":next?"接著做 "+moves[next[0]][0]+" "+(next[3]||"")+" · "+next[1]+" 秒":"最後一段";
+    }
+    $("#neckProgress").value=elapsed;
+    $("#neckTotal").textContent="全程剩餘 "+formatClock(180-elapsed);
+    const cue=index===0?(left%8<5?"輕收":"放鬆"):index===1?(left<15?"向後":"向前"):index===2?(left%4<2?"上滑":"下滑"):"";
+    $("#neckClock").textContent=formatClock(done?0:rounds[index][1]-left);
+    $("#neckPlay").textContent=done?"再做一次":miniStart!==null?"暫停"+(cue?" · "+cue:""):miniMs?"繼續":"開始";
+  }
+  function resetMini(){pauseMini();miniMs=0;shown=-1;paintMini();}
+  $("#neckOpen").onclick=()=>{
+    if(Object.values(sessionState).some(st=>st.totalStart!=null||st.startedAt!=null||st.fill?.start!=null)||
+       restEndsAt>Date.now()||(cardioState.running&&!cardioState.paused)){
+      alert("請先暫停目前計時或結束組間休息，再開啟肩頸練習。");return;
+    }
+    paintMini();
+    if(dialog.showModal)dialog.showModal();else dialog.setAttribute("open","");
+  };
+  $("#neckPlay").onclick=()=>{
+    if(miniStart!==null)pauseMini();
+    else{
+      if(miniMs>=180000)resetMini();
+      miniStart=Date.now();miniTimer=setInterval(paintMini,150);
+    }
+    paintMini();
+  };
+  $("#neckReset").onclick=resetMini;
+  $("#neckClose").onclick=()=>{
+    pauseMini();
+    if(dialog.close)dialog.close();else dialog.removeAttribute("open");
+  };
+  dialog.addEventListener("close",pauseMini);
+  dialog.addEventListener("cancel",pauseMini);
   // UI 文案。
 
 
@@ -443,7 +553,7 @@
   if(planHero){
     const sub=planHero.querySelector(".sub");
     const pill=planHero.querySelector(".pill");
-    if(sub) sub.textContent="3 天全身重訓・1 天肩胛核心・3 天穩定與伸展";
+    if(sub) sub.textContent="3 天全身重訓・肩頸控制與胸椎活動・週日彈性恢復";
     if(pill) pill.textContent="每週 7 天";
   }
 

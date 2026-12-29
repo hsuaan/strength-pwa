@@ -225,12 +225,22 @@ button:focus-visible{outline:3px solid rgba(17,17,17,.18);outline-offset:2px}
 .clock-row #resetClock{min-width:64px;border-radius:14px;background:var(--soft);border:0;font-weight:bold}
 .metric .value{font-size:clamp(13px,3.6vw,17px);white-space:normal}
 .repbox{font-size:14px;text-align:center}
+#neckOpen{width:100%;background:#e0f4ec;color:#145347;border:0;border-radius:16px;font-weight:750;padding:13px;margin-bottom:12px;font-size:15px}
+#neckDialog{width:min(92vw,420px);max-height:90dvh;overflow:auto;background:white;color:#172e28;border:0;border-radius:24px;padding:20px;text-align:center}
+#neckDialog::backdrop{background:#10251fb0}
+#neckDialog svg{width:100%;height:clamp(96px,23vh,200px)}
+#neckDialog button{border:0;border-radius:14px;padding:13px;background:#edf2f1;color:#163935;font-weight:800}
+#neckDialog #neckPlay{flex:1;background:#11614e;color:white}
+#neckClock{font:800 46px/1.25 system-ui;font-variant-numeric:tabular-nums}
+#neckDialog progress{width:100%;accent-color:#11614e}
+#neckTip{min-height:3em;font-size:15px}
+#neckNext{font-size:13px;color:#506861;margin-bottom:14px}
 </style>
 </head>
 <body>
 <div class="app">
   <header class="topbar">
-    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.14.0</span></div>
+    <div class="brand">Strength <span style="font-size:10px;color:#888">PWA 1.15.0</span></div>
     <div class="top-actions">
       <button class="iconbtn cloud-mini" id="cloudBtn" aria-label="雲端同步"><span id="cloudDot" class="cloud-dot"></span><span>雲端</span></button>
       <button class="iconbtn install-mini" id="installBtn" aria-label="安裝 App"><span aria-hidden="true">＋</span><span>安裝</span></button>
@@ -247,6 +257,15 @@ button:focus-visible{outline:3px solid rgba(17,17,17,.18);outline-offset:2px}
       <button class="mode-btn" data-mode="dumbbell">🏋️ 有啞鈴</button>
       <button class="mode-btn" data-mode="bodyweight">🙌 只有徒手</button>
     </div>
+    <button id="neckOpen" type="button">肩頸體態練習　03:00　›</button>
+    <dialog id="neckDialog" aria-labelledby="neckTitle">
+      <div style="display:flex;align-items:center;justify-content:space-between"><b id="neckTotal"></b><button id="neckClose">離開</button></div>
+      <progress id="neckProgress" max="180" value="0"></progress>
+      <h2 id="neckTitle" aria-live="polite"></h2><div id="neckArt"></div>
+      <div id="neckClock"></div><p id="neckTip"></p><div id="neckNext"></div>
+      <div style="display:flex;gap:10px"><button id="neckReset">重設</button><button id="neckPlay">開始</button></div>
+      <p class="small-note">輕鬆呼吸，動作以舒適為限。不適就停下。這 3 分鐘不計入每日訓練。</p>
+    </dialog>
     <div id="todayContent"></div>
   </section>
 
@@ -1265,6 +1284,12 @@ function showTotal(){
  if(hint) hint.textContent=seconds>=3000?"已達 50 分鐘，可依體感縮短收操。":seconds<2400?"收操中 · 依體感完成即可。":"已達 40 分鐘目標";
 }
 setInterval(showTotal,1000);
+function postureCue(id,sec,pace){
+ const t=sec%pace;
+ const label=id==="slide"?(t<2?"上滑":"下滑"):id==="rotate"?(t<2?"外旋":"放下"):
+   t===0?({chin:"輕收",nod:"點頭",thorax:"伸展"}[id]):t===pace-1?"放鬆":"停留";
+ return "第 "+(Math.floor(sec/pace)+1)+" 下 · "+label;
+}
 function attachClock(ex,state){
  $("#totalTime").onclick=()=>{
    const first=sessionClockState();
@@ -1302,7 +1327,7 @@ function attachClock(ex,state){
    }
    if(switching&&!state.switching){state.switching=true;beep(520,.15);}
    const display=switching?interval+swap-sec:duration?(two&&sec<interval?interval-sec:duration-sec):sec;
-   const cue=ex.pace===4?["抬起","停住","放下","放下"][sec%4]:"";
+   const cue=ex.posture&&sec<duration&&!switching?postureCue(ex.svg,sec-(two&&sec>=interval?interval+swap:0),ex.pace):ex.pace===4?["抬起","停住","放下","放下"][sec%4]:"";
    button.textContent=[cue,side,formatClock(display),running?"暫停":elapsed()?"繼續":duration?"開始倒數":"開始碼表"].filter(Boolean).join(" · ");
  }
  function clear(){
@@ -2391,8 +2416,8 @@ window.addEventListener("pageshow",()=>{
 $("#tutorialSheet").onclick=e=>{ if(e.target===$("#tutorialSheet")) closeTutorial(); };
 bindTabs();
 </script>
-<script src="./schedule_patch.js?v=1.14.0"></script>
-<script src="./sync_guard.js?v=1.14.0"></script>
+<script src="./schedule_patch.js?v=1.15.0"></script>
+<script src="./sync_guard.js?v=1.15.0"></script>
 <script>recoverActiveSessionFromIndexedDB();</script>
 </body>
 </html>
